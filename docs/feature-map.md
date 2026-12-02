@@ -17,15 +17,18 @@ updates this file in the same PR.
 - External systems involved: none (fakes only).
 - Known pitfalls: it is not dead code to be deleted; it is the reference pattern. Imports of its internals from outside the directory are rejected by `pnpm arch`.
 
-## `transport-whatsapp` (planned, M3)
+## `transport-whatsapp` (partially implemented, M1 — real WhatsApp planned, M3)
 - What it is: the bot appears as one more contact in the group and reconnects by itself.
-- Sub-features: pairing, session persistence in `auth/`, reconnection with backoff, message normalization, typing indicator, ignore history older than connection time.
-- How to reach it: `pnpm dev:wa` (real WhatsApp, test group only).
+- Sub-features:
+  - Implemented (M1): port `Transport` (`start`, `stop`, `send`, `onMessage`) and `createFakeTransport`, which records every send so tests and the simulator can observe the pipeline.
+  - Planned (M2): the outbound allowlist that restricts every send to configured chats (the `sendToChat()` choke point).
+  - Planned (M3): Baileys adapter, pairing, session persistence in `auth/`, reconnection with backoff, message normalization, typing indicator, ignore history older than connection time.
+- How to reach it: `pnpm sim` / `pnpm sim:repl` (FakeTransport). `pnpm dev:wa` once M3 lands.
 - Chat commands: none.
-- Config keys: `ALLOWED_GROUPS`, session/auth path.
+- Config keys: `ALLOWED_GROUPS`, session/auth path (both planned; nothing sends over WhatsApp today).
 - Code location: `src/features/transport-whatsapp/`
-- External systems involved: WhatsApp Web protocol through the `baileys` package.
-- Known pitfalls: participant IDs may arrive as LID; `messages.upsert` delivers both new and historical messages.
+- External systems involved: none today (fake only). WhatsApp Web protocol through the `baileys` package when M3 lands.
+- Known pitfalls: participant IDs may arrive as LID; `messages.upsert` delivers both new and historical messages; the allowlist does not exist yet, so the bot cannot send to any real chat.
 
 ## `trigger` (planned, M2)
 - What it is: decides whether a message is addressed to the bot.
@@ -47,15 +50,15 @@ updates this file in the same PR.
 - External systems involved: none.
 - Known pitfalls: it is the prompt-injection surface; delimiters and the absence of tools are the defence.
 
-## `llm` (planned, M1)
-- What it is: talks to the local model.
-- Sub-features: OpenAI-compatible client, 60 s timeout, single in-flight request with a queue of 3, `<think>` block removal.
-- How to reach it: `pnpm sim`, `pnpm bench:llm`.
+## `llm` (implemented, M1)
+- What it is: talks to the local model: you write in the group, the bot replies with the model's answer.
+- Sub-features: port `LlmClient.complete(request)` returning `{ok:true,text}` or `{ok:false,reason:'busy'|'timeout'|'unavailable'}`; bounded single-flight queue (1 active request, `LLM_QUEUE_MAX` waiting, overflow gets `busy`, slot freed before the caller settles); `<think>` block stripping, including an unterminated block cut by `max_tokens`; request builder that cannot emit `tools`/`functions`; HTTP adapter posting to `/v1/chat/completions` with `chat_template_kwargs:{enable_thinking:false}` when thinking is disabled; `createFakeLlm` for tests and the simulator.
+- How to reach it: `pnpm sim -- --scenario fixtures/scenarios/hola.json` (fake, always); add `--live` for the real HTTP client against `llama-server`; `pnpm bench:llm` for latency once the model is running.
 - Chat commands: none.
-- Config keys: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_MODEL_PATH` (for benchmarks only), `max_tokens` (default 300).
+- Config keys: `LLM_BASE_URL` (default `http://127.0.0.1:8080`), `LLM_MODEL` (default `local-model`), `LLM_TIMEOUT_MS` (60000), `LLM_MAX_TOKENS` (300), `LLM_QUEUE_MAX` (3), `LLM_DISABLE_THINKING` (true).
 - Code location: `src/features/llm/`
-- External systems involved: `llama-server` on `http://127.0.0.1:8080`.
-- Known pitfalls: requests must never carry `tools`/`functions`; Qwen3 reasoning mode must be disabled per request.
+- External systems involved: `llama-server` on `http://127.0.0.1:8080`; the fake client, with no network, whenever `--live` is not used.
+- Known pitfalls: requests must never carry `tools`/`functions` (contract test); Qwen3 reasoning is disabled per request via `chat_template_kwargs`, and `--reasoning-budget 0` on the server is the hard guarantee (a build without llama.cpp PR #13196 ignores the request field); every failure shape is expected by callers, so `busy`/`timeout`/`unavailable` degrade to a short bot line instead of crashing.
 
 ## `guardrails` (planned, M2)
 - What it is: stops spam and trims long answers.
@@ -77,12 +80,22 @@ updates this file in the same PR.
 - External systems involved: none.
 - Known pitfalls: authorization is a high-risk area; a non-administrator must get no privileged effect and no information leak.
 
-## `config` (planned, M1)
-- What it is: the only place that reads environment variables.
-- Sub-features: zod schema for every variable with defaults from `BRIEF.md` §5.
-- How to reach it: `src/config/`
+## `config` (implemented, M1)
+- What it is: the only place that reads environment variables; every other module receives validated values at construction.
+- Sub-features: zod schema with defaults from `BRIEF.md` §5; on an invalid value it throws `ConfigError` naming the variable.
+- How to reach it: `src/config/`. Observed: `LLM_TIMEOUT_MS=soon pnpm sim -- --scenario fixtures/scenarios/hola.json` prints `Invalid environment configuration: LLM_TIMEOUT_MS: Invalid input: expected number, received NaN` and exits 1.
 - Chat commands: none.
-- Config keys: all of them.
+- Config keys: `LLM_BASE_URL` (http://127.0.0.1:8080), `LLM_MODEL` (local-model), `LLM_TIMEOUT_MS` (60000), `LLM_MAX_TOKENS` (300), `LLM_QUEUE_MAX` (3), `LLM_DISABLE_THINKING` (true).
 - Code location: `src/config/`
-- External systems involved: none.
-- Known pitfalls: reading `process.env` anywhere else is rejected by `pnpm lint`.
+- External systems involved: none (reads `process.env` and nothing else).
+- Known pitfalls: reading `process.env` anywhere else is rejected by `pnpm lint`; invalid values throw `ConfigError` naming the variable, and `src/main.ts` turns it into exit code 1 with the message on stderr.
+
+## `simulator`
+- What it is: a scripted WhatsApp group that drives the real pipeline (trigger-less for now, transport and LLM real wiring) without a phone, a GPU or network access.
+- Sub-features: scenario loader with zod validation, scenario runner, argument parser (`--scenario`, `--out`, `--live`), interactive REPL.
+- How to reach it: `pnpm sim -- --scenario fixtures/scenarios/<file>.json [--out <file>] [--live]`, `pnpm sim:repl -- [--live]`, `pnpm dev:sim`.
+- Chat commands: any line typed into the REPL is a group message; `/salir` finishes the session.
+- Config keys: the full set from `src/config/`; the `LLM_*` variables only matter with `--live`.
+- Code location: `src/sim/`; scenarios in `fixtures/scenarios/*.json`.
+- External systems involved: none without `--live` (FakeLlm + FakeTransport). With `--live`: `POST /v1/chat/completions` at `LLM_BASE_URL`.
+- Known pitfalls: a scenario has `name`, optional `systemPrompt`, `messages[{chatId,senderId,text,at}]` and `replies[]` (the fake model's scripted answers); `--live` against an absent server prints `No puedo hablar con el modelo ahora mismo.` and still exits 0 (graceful degradation, no crash, no retry loop).
