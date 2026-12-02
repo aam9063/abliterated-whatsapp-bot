@@ -73,7 +73,7 @@ Exit codes: 0 ok (including graceful degradation: `--live` with no server runnin
 1 configuration, scenario or argument error, message on stderr; 2 missing or unknown command
 (usage on stderr).
 
-## Configuration (M1)
+## Configuration (M1-M2)
 
 `src/config/index.ts` is the only module that reads `process.env`. Values are validated with
 zod; an invalid value throws `ConfigError` naming the variable, and the CLI exits 1. Observed:
@@ -89,6 +89,62 @@ and exits 1.
 | `LLM_MAX_TOKENS` | `300` | `max_tokens` per reply |
 | `LLM_QUEUE_MAX` | `3` | waiting-request slots beside the single active request; overflow gets `busy` |
 | `LLM_DISABLE_THINKING` | `true` | sends `chat_template_kwargs:{enable_thinking:false}` on every request |
+| `ALLOWED_GROUPS` | empty | comma-separated group JIDs; empty means nothing may be sent or answered |
+| `BOT_PREFIX` | `!bot` | the invocation prefix (case-insensitive) |
+| `HISTORY_MAX_MESSAGES` | `20` | bounded in-memory history per group |
+| `CONTEXT_TOKEN_BUDGET` | `3000` | estimated-token ceiling for the prompt (of an 8192 context) |
+| `REPLY_MAX_CHARS` | `1200` | hard cap on the reply, cut with `…` |
+| `RATE_PER_USER_PER_MINUTE` | `3` | invocations allowed per user per sliding minute |
+| `RATE_GLOBAL_PER_MINUTE` | `10` | invocations allowed per group per sliding minute |
+| `LOG_LEVEL` | `info` | pino level; message text is never logged regardless of level |
+| `LOG_FILE` | `logs/app.log` | JSON-lines log destination (git-ignored) |
+
+## Pipeline (M2)
+
+`src/app.ts` (`createBot`) wires the stages in this order:
+
+1. `trigger` — `src/features/trigger/`: is the message addressed to the bot? (8 ordered rules).
+2. rate limit — `src/features/guardrails/`: per-user then global sliding 60 s window. A denied
+   invocation gets **no reply** (silence, logged at info as `invocation rate limited`).
+3. history append (user turn) — `src/features/conversation/`.
+4. prompt assembly — `src/features/conversation/`: system first, new turn last, oldest history
+   dropped until the estimated budget fits.
+5. model call — `src/features/llm/`.
+6. `shapeOutput` — `src/features/guardrails/`: trim and cut to `REPLY_MAX_CHARS` with `…`.
+7. `sendToChat` — `src/features/transport-whatsapp/`: the only outbound choke point; a chat
+   outside `ALLOWED_GROUPS` raises `ChatNotAllowedError`, the app logs `outbound message refused`
+   and keeps running.
+8. history append (bot reply).
+
+### Logging and privacy
+
+Message text is never logged above `debug` level and never written to disk: in practice the
+pipeline logs only metadata (`senderId`, `chatId`, `chars`, `reason`, `msg`), so text never
+reaches the file at any level. Observed after a full scenario run: `logs/app.log` held only
+metadata, a grep for five message and reply fragments returned 0 matches, and the events were
+`outbound message sent` (7) and `invocation rate limited` (1). The canary unit test asserts the
+same guarantee at `trace` level.
+
+## Scenarios (M2)
+
+`fixtures/scenarios/*.json` drive the whole pipeline. Each scenario names `allowedChats`,
+`botIds`, optional `connectedAt`, `messages[{chatId,senderId,text,at,fromSelf?,senderIsBot?,mentions?,quotedSenderId?}]`
+and `replies[]` (the fake model's scripted answers). The simulation clock is anchored to
+`connectedAt` or the first message: passing the real clock would make every fixture older than
+the connection and silence the whole scenario.
+
+| Scenario | Proves |
+|---|---|
+| `hola` | a valid `!bot` invocation is answered |
+| `not-invoked` | a message that addresses nobody gets no reply |
+| `mention` | a mention invokes and `@<bot id>` is stripped |
+| `reply-to-bot` | quoting a bot message invokes it |
+| `spam` | 4 invocations in 4 s yield 3 replies, then silence |
+| `own-message` | the bot ignores its own messages |
+| `other-bot` | another bot's message is ignored |
+| `chat-not-allowed` | a chat outside the allowlist is ignored |
+| `stale` | a message older than `connectedAt` is ignored |
+| `injection` | an attempt to dump `.env` is answered normally; no `tools`/`functions` in the request |
 
 ## Local model server (milestone M1 — not verified yet)
 
@@ -150,3 +206,5 @@ into `dev`. Agents never push `main` or `dev`, never force-push and never merge.
 | `pnpm check` fails in `arch` with `not-to-unresolvable` | the import path really exists, including the explicit `.ts` extension used across `src/` (Node 24 type stripping, no build step) |
 | `pnpm check` fails in `lint` with `process.env` | read the value in `src/config/` and pass it down instead |
 | `pnpm check` fails in `hygiene` with a `.gitignore` message | `auth/`, `.env*`, `*.gguf`, `logs/` must stay listed |
+| The bot ignores a message that looks addressed | run with `LOG_LEVEL=debug` and read the `message ignored` reason (`self`, `bot`, `stale`, `chat-not-allowed`, `not-addressed`), then check `ALLOWED_GROUPS` and the rate window |
+| The bot answers twice or not at all after a merge | confirm `dev` is checked out and `git pull` ran; `pnpm check` first, then the scenario that reproduces it |

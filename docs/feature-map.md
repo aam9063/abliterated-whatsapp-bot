@@ -38,7 +38,7 @@ updates this file in the same PR.
 - Config keys: `BOT_PREFIX` (`!bot`), `ALLOWED_GROUPS`, and the bot ids the composition root passes in.
 - Code location: `src/features/trigger/`
 - External systems involved: none (pure function).
-- Known pitfalls: mentions and quoted replies must come from the raw message metadata (`mentions`, `quotedSenderId`), not from the plain text; a `!bot` with no text still counts as an invocation with an empty text.
+- Known pitfalls: mentions and quoted replies must come from the raw message metadata (`mentions`, `quotedSenderId`), not from the plain text; a `!bot` with no text still counts as an invocation with an empty text; every invocation path (prefix, mention, quoted reply) strips `@<bot id>` tokens before the text reaches the model.
 
 ## `conversation` (implemented, M2)
 - What it is: remembers what was just said in the group and turns it into the prompt the model receives.
@@ -60,15 +60,15 @@ updates this file in the same PR.
 - External systems involved: `llama-server` on `http://127.0.0.1:8080`; the fake client, with no network, whenever `--live` is not used.
 - Known pitfalls: requests must never carry `tools`/`functions` (contract test); Qwen3 reasoning is disabled per request via `chat_template_kwargs`, and `--reasoning-budget 0` on the server is the hard guarantee (a build without llama.cpp PR #13196 ignores the request field); every failure shape is expected by callers, so `busy`/`timeout`/`unavailable` degrade to a short bot line instead of crashing.
 
-## `guardrails` (planned, M2)
-- What it is: stops spam and trims long answers.
-- Sub-features: per-user rate limit (3/min), global rate limit (10/min), 1200-character output cap, blocked output patterns.
-- How to reach it: simulator scenarios.
-- Chat commands: none.
-- Config keys: the limits above.
+## `guardrails` (implemented, M2)
+- What it is: stops spam and keeps answers inside the length the group agreed on.
+- Sub-features: `createRateLimiter(policy, clock)` with a sliding 60 s window keyed by `chatId`+`senderId`, per-user checked before global, and a denied check records nothing (spamming cannot extend your own window or eat global quota); `shapeOutput(text, {maxChars})` trims and cuts to `maxChars - 1` plus `…`, never exceeding the cap; `isAllowedChat` for exact membership.
+- How to reach it: `pnpm test` (unit tests over an injected clock) and the `spam` scenario; the pipeline that calls it arrives in the next slice.
+- Chat commands: none — a rate limited invocation gets silence, never a reply.
+- Config keys: `RATE_PER_USER_PER_MINUTE` (3), `RATE_GLOBAL_PER_MINUTE` (10), `REPLY_MAX_CHARS` (1200), `ALLOWED_GROUPS`.
 - Code location: `src/features/guardrails/`
-- External systems involved: none.
-- Known pitfalls: limits are config values, never literals in logic (enforced by `no-magic-numbers`).
+- External systems involved: none (pure domain, time only through the `Clock` port).
+- Known pitfalls: limits are config values, never literals in logic (enforced by `no-magic-numbers`); the window is closed at exactly 60 s, so a check landing on the boundary is already allowed again.
 
 ## `admin` (planned, M4)
 - What it is: pause, resume and report the bot state.
@@ -91,11 +91,22 @@ updates this file in the same PR.
 - Known pitfalls: reading `process.env` anywhere else is rejected by `pnpm lint`; invalid values throw `ConfigError` naming the variable, and `src/main.ts` turns it into exit code 1 with the message on stderr.
 
 ## `simulator`
-- What it is: a scripted WhatsApp group that drives the real pipeline (trigger-less for now, transport and LLM real wiring) without a phone, a GPU or network access.
-- Sub-features: scenario loader with zod validation, scenario runner, argument parser (`--scenario`, `--out`, `--live`), interactive REPL.
+- What it is: a scripted WhatsApp group that drives the whole pipeline — trigger, rate limits, history, prompt, model, output shaping and the allowlisted send — with no phone, no GPU and no network access.
+- Sub-features: scenario loader with zod validation, runner that builds a real bot over `FakeTransport`, argument parser (`--scenario`, `--out`, `--live`), interactive REPL, and a transcript that marks each message with the bot's reply or `(sin respuesta)`.
 - How to reach it: `pnpm sim -- --scenario fixtures/scenarios/<file>.json [--out <file>] [--live]`, `pnpm sim:repl -- [--live]`, `pnpm dev:sim`.
 - Chat commands: any line typed into the REPL is a group message; `/salir` finishes the session.
-- Config keys: the full set from `src/config/`; the `LLM_*` variables only matter with `--live`.
+- Config keys: the full set from `src/config/`; `--live` uses the `LLM_*` values. A scenario may narrow `allowedChats` and `botIds`.
 - Code location: `src/sim/`; scenarios in `fixtures/scenarios/*.json`.
 - External systems involved: none without `--live` (FakeLlm + FakeTransport). With `--live`: `POST /v1/chat/completions` at `LLM_BASE_URL`.
-- Known pitfalls: a scenario has `name`, optional `systemPrompt`, `messages[{chatId,senderId,text,at}]` and `replies[]` (the fake model's scripted answers); `--live` against an absent server prints `No puedo hablar con el modelo ahora mismo.` and still exits 0 (graceful degradation, no crash, no retry loop).
+- The ten scenarios and what each one proves:
+  - `hola` — a valid `!bot` invocation is answered.
+  - `not-invoked` — a message that addresses nobody gets no reply.
+  - `mention` — a bot mention invokes and the `@<bot id>` token is stripped.
+  - `reply-to-bot` — quoting one of the bot's messages invokes it.
+  - `spam` — four invocations from one user in four seconds produce three replies and then silence.
+  - `own-message` — the bot's own message is ignored.
+  - `other-bot` — another bot's message is ignored.
+  - `chat-not-allowed` — a chat outside `allowedChats` is ignored.
+  - `stale` — a message older than `connectedAt` is ignored.
+  - `injection` — an attempt to make the bot dump `.env` is answered normally; the request builder cannot emit `tools`/`functions`.
+- Known pitfalls: a scenario has `name`, `allowedChats`, `botIds`, optional `connectedAt`, `messages[{chatId,senderId,text,at,fromSelf?,senderIsBot?,mentions?,quotedSenderId?}]` and `replies[]` (the fake model's scripted answers). The simulation clock is anchored to `connectedAt` or to the first message time, so historical fixture dates are not treated as stale — passing the real clock would make every fixture older than the connection and silence the whole scenario. `--live` against an absent server prints `No puedo hablar con el modelo ahora mismo.` and still exits 0 (graceful degradation, no crash, no retry loop).
