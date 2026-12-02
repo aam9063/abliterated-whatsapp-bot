@@ -72,3 +72,21 @@ Split, each branched from `dev` after the previous merge:
 3. `feat/m2-guardrails-and-pipeline` — rate limits, output shaping, `src/app.ts`, the simulator rewire and the remaining docs. S1 (limits), S2, S5 and S7.
 
 L4 — Evidence (why the candidate was split, not just large): the native review of the single candidate (`review-1bcae2cccbd8c281`, tier high after escalating the security item) blocked on provider failures, not on findings: the `resilience` lens was refused at admission (`decode reviewer result: json: unknown field "evidence"`), then the provider returned a Cloudflare 502 (`api.nan.builders`, `retryable: true`, `retry_after: 60`), then two consecutive `Stream ended without finish_reason` runs with 0 tokens. The `risk` lens had been admitted; no verdict was reached. Provider-instability detail is recorded here, never presented as a review outcome.
+
+L5 — Slice 2 (`feat/m2-conversation`, after PR #6 merged as `e374371`). Scope: S1 (bounded buffer and token budget) and S6 for `HISTORY_MAX_MESSAGES` / `CONTEXT_TOKEN_BUDGET`. Nothing outside `src/features/conversation/` besides this document and the feature map.
+
+L6 — Evidence (slice 2, observed with a real run, not described):
+
+```ts
+const buffer = createConversationBuffer(3);
+// append: ana "viejo", beto "medio", bot "respuesta del bot", ana "nuevo"
+buffer.size('g1')        // 3            (the oldest entry is gone)
+history texts           // medio | respuesta del bot | nuevo
+estimateTokens('12345678') // 2
+buildPrompt({..., userText: '¿y ahora?', contextTokenBudget: 30}).map(m => m.role)
+                        // system,user  (no history: the fixed cost alone is 67 estimated tokens)
+```
+
+So the estimated total can exceed the budget when the system message plus the new turn alone do not fit; the assembler then keeps both and drops the whole history rather than sending a prompt without instructions or without the question. The 3000-token production budget leaves 67 far from the ceiling.
+
+`pnpm check` green after the slice: 14 test files / 83 tests, dependency-cruiser 38 modules with 0 violations, `repo hygiene: ok (67 tracked files)`.

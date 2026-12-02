@@ -40,15 +40,15 @@ updates this file in the same PR.
 - External systems involved: none (pure function).
 - Known pitfalls: mentions and quoted replies must come from the raw message metadata (`mentions`, `quotedSenderId`), not from the plain text; a `!bot` with no text still counts as an invocation with an empty text.
 
-## `conversation` (planned, M2)
-- What it is: remembers what was just said and assembles the prompt.
-- Sub-features: bounded in-memory ring buffer per group, context budget, prompt assembly with clear delimiters.
-- How to reach it: simulator scenarios.
+## `conversation` (implemented, M2)
+- What it is: remembers what was just said in the group and turns it into the prompt the model receives.
+- Sub-features: `createConversationBuffer(maxMessages)` keeps one bounded ring per chat (a copy on read, `RangeError` below 1); `buildPrompt` puts the system message first and the new turn last, labels human history as `<senderId>: <text>`, maps the bot's own turns to `assistant`, and drops the oldest history until the estimated cost fits the budget, never dropping the system message or the new turn; `estimateTokens` uses 4 characters per token; `SYSTEM_PROMPT` is the Spanish persona.
+- How to reach it: `pnpm test` (unit tests) and the simulator scenarios; the pipeline that calls it arrives in the next slice.
 - Chat commands: none.
-- Config keys: history size (default 20), context token budget (default 3000 of 8192).
+- Config keys: `HISTORY_MAX_MESSAGES` (20) and `CONTEXT_TOKEN_BUDGET` (3000), consumed by the pipeline in the next slice.
 - Code location: `src/features/conversation/`
-- External systems involved: none.
-- Known pitfalls: it is the prompt-injection surface; delimiters and the absence of tools are the defence.
+- External systems involved: none (pure domain).
+- Known pitfalls: it is the prompt-injection surface, and the delimiters plus the absence of tools are the defence; the token estimate is a character proxy, not a real tokenizer, so the budget is deliberately conservative (3000 of an 8192 context).
 
 ## `llm` (implemented, M1)
 - What it is: talks to the local model: you write in the group, the bot replies with the model's answer.
