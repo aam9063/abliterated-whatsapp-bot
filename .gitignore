@@ -1,0 +1,11 @@
+# Secrets and local session data: never versioned
+auth/
+.env*
+*.gguf
+logs/
+.evidence/
+
+# Tooling artifacts
+node_modules/
+dist/
+coverage/
