@@ -111,3 +111,34 @@ describe('createBot outbound guard', () => {
     await expect(bot.handle(message('!bot hola'))).resolves.toBeUndefined();
   });
 });
+
+describe('createBot failure isolation', () => {
+  it('never rejects when the model client throws instead of returning a failure', async () => {
+    const logs: string[] = [];
+    const logger = createLogger({
+      level: 'trace',
+      destination: {
+        write: (chunk: string) => {
+          logs.push(chunk);
+        },
+      },
+    });
+    const transport = createFakeTransport();
+    const bot = createBot({
+      config: { ...loadConfig({}), allowedChats: [GROUP] },
+      transport,
+      sendToChat: createSendToChat(
+        (chatId, text) => transport.send(chatId, text),
+        [GROUP],
+      ),
+      llm: { complete: () => Promise.reject(new Error('boom')) },
+      clock: fixedClock('2026-12-02T10:00:00.000Z'),
+      logger,
+      botIds: [BOT],
+    });
+
+    await expect(bot.handle(message('!bot hola'))).resolves.toBeUndefined();
+    expect(transport.sent).toEqual([]);
+    expect(logs.join('')).toContain('message handler failed');
+  });
+});

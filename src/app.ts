@@ -71,7 +71,7 @@ export function createBot(options: BotOptions): Bot {
     }
   };
 
-  const handle = async (message: IncomingMessage): Promise<void> => {
+  const handleMessage = async (message: IncomingMessage): Promise<void> => {
     const decision = decideInvocation({
       message,
       prefix: config.botPrefix,
@@ -151,6 +151,17 @@ export function createBot(options: BotOptions): Bot {
         at: options.clock.now(),
         fromBot: true,
       });
+    }
+  };
+
+  // WHY: the transport never awaits this handler, so a rejection here becomes an unhandled
+  // rejection and, on the real WhatsApp socket, a process crash.
+  const handle = async (message: IncomingMessage): Promise<void> => {
+    try {
+      await handleMessage(message);
+    } catch (error) {
+      const name = error instanceof Error ? error.name : 'unknown';
+      options.logger.error({ chatId: message.chatId, name }, 'message handler failed');
     }
   };
 
