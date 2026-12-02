@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fakeClock } from '../adapters/fake-clock.js';
-import { greet } from './greet.js';
+import { fakeClock } from '../adapters/fake-clock.ts';
+import { greet } from './greet.ts';
 
 const INSTANT = '2026-12-02T10:00:00.000Z';
 
