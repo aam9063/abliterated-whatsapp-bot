@@ -1,4 +1,4 @@
-import type { Clock } from './ports.js';
+import type { Clock } from './ports.ts';
 
 export interface Greeting {
   readonly text: string;
