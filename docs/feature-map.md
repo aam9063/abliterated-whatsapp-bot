@@ -17,28 +17,28 @@ updates this file in the same PR.
 - External systems involved: none (fakes only).
 - Known pitfalls: it is not dead code to be deleted; it is the reference pattern. Imports of its internals from outside the directory are rejected by `pnpm arch`.
 
-## `transport-whatsapp` (partially implemented, M1 — real WhatsApp planned, M3)
+## `transport-whatsapp` (partially implemented, M1-M2 — real WhatsApp planned, M3)
 - What it is: the bot appears as one more contact in the group and reconnects by itself.
 - Sub-features:
   - Implemented (M1): port `Transport` (`start`, `stop`, `send`, `onMessage`) and `createFakeTransport`, which records every send so tests and the simulator can observe the pipeline.
-  - Planned (M2): the outbound allowlist that restricts every send to configured chats (the `sendToChat()` choke point).
+  - Implemented (M2): the outbound allowlist. `createSendToChat(send, allowedChats)` is the only sanctioned write path: a chat outside the list raises `ChatNotAllowedError` and nothing is written.
   - Planned (M3): Baileys adapter, pairing, session persistence in `auth/`, reconnection with backoff, message normalization, typing indicator, ignore history older than connection time.
 - How to reach it: `pnpm sim` / `pnpm sim:repl` (FakeTransport). `pnpm dev:wa` once M3 lands.
 - Chat commands: none.
-- Config keys: `ALLOWED_GROUPS`, session/auth path (both planned; nothing sends over WhatsApp today).
+- Config keys: `ALLOWED_GROUPS` (comma separated; empty means nothing may be sent), session/auth path (planned for M3).
 - Code location: `src/features/transport-whatsapp/`
 - External systems involved: none today (fake only). WhatsApp Web protocol through the `baileys` package when M3 lands.
-- Known pitfalls: participant IDs may arrive as LID; `messages.upsert` delivers both new and historical messages; the allowlist does not exist yet, so the bot cannot send to any real chat.
+- Known pitfalls: participant IDs may arrive as LID; `messages.upsert` delivers both new and historical messages; the allowlist is exact membership, so a chat id that only shares a prefix with an allowed one is refused.
 
-## `trigger` (planned, M2)
-- What it is: decides whether a message is addressed to the bot.
-- Sub-features: `!bot` prefix, bot mention, reply to a bot message, self and other-bot message rejection, connection-time cutoff.
-- How to reach it: simulator scenarios in `fixtures/scenarios/`.
-- Chat commands: `!bot <text>`.
-- Config keys: none beyond the prefix default.
+## `trigger` (implemented, M2)
+- What it is: decides whether a message is addressed to the bot, and hands over the text to answer.
+- Sub-features: pure `decideInvocation` applying eight ordered rules — own message, other bot, older than the connection time, chat outside the allowlist, `!bot` prefix (case-insensitive, leading spaces ignored), bot mention (removes every `@<bot id>` token), reply to a bot message, otherwise not addressed.
+- How to reach it: `pnpm test` (unit tests) and the simulator scenarios in `fixtures/scenarios/`.
+- Chat commands: `!bot <text>`, a mention of the bot, or a reply to one of its messages.
+- Config keys: `BOT_PREFIX` (`!bot`), `ALLOWED_GROUPS`, and the bot ids the composition root passes in.
 - Code location: `src/features/trigger/`
-- External systems involved: none.
-- Known pitfalls: quoted replies and mentions must be read from the raw Baileys message, not only from the plain text.
+- External systems involved: none (pure function).
+- Known pitfalls: mentions and quoted replies must come from the raw message metadata (`mentions`, `quotedSenderId`), not from the plain text; a `!bot` with no text still counts as an invocation with an empty text.
 
 ## `conversation` (planned, M2)
 - What it is: remembers what was just said and assembles the prompt.
@@ -85,7 +85,7 @@ updates this file in the same PR.
 - Sub-features: zod schema with defaults from `BRIEF.md` §5; on an invalid value it throws `ConfigError` naming the variable.
 - How to reach it: `src/config/`. Observed: `LLM_TIMEOUT_MS=soon pnpm sim -- --scenario fixtures/scenarios/hola.json` prints `Invalid environment configuration: LLM_TIMEOUT_MS: Invalid input: expected number, received NaN` and exits 1.
 - Chat commands: none.
-- Config keys: `LLM_BASE_URL` (http://127.0.0.1:8080), `LLM_MODEL` (local-model), `LLM_TIMEOUT_MS` (60000), `LLM_MAX_TOKENS` (300), `LLM_QUEUE_MAX` (3), `LLM_DISABLE_THINKING` (true).
+- Config keys: `LLM_BASE_URL` (http://127.0.0.1:8080), `LLM_MODEL` (local-model), `LLM_TIMEOUT_MS` (60000), `LLM_MAX_TOKENS` (300), `LLM_QUEUE_MAX` (3), `LLM_DISABLE_THINKING` (true); `ALLOWED_GROUPS` (empty), `BOT_PREFIX` (`!bot`), `LOG_LEVEL` (`info`), `LOG_FILE` (`logs/app.log`); and validated here but consumed by the pipeline in the next slice: `HISTORY_MAX_MESSAGES` (20), `CONTEXT_TOKEN_BUDGET` (3000), `REPLY_MAX_CHARS` (1200), `RATE_PER_USER_PER_MINUTE` (3), `RATE_GLOBAL_PER_MINUTE` (10).
 - Code location: `src/config/`
 - External systems involved: none (reads `process.env` and nothing else).
 - Known pitfalls: reading `process.env` anywhere else is rejected by `pnpm lint`; invalid values throw `ConfigError` naming the variable, and `src/main.ts` turns it into exit code 1 with the message on stderr.
