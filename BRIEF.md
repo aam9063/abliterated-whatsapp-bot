@@ -41,7 +41,7 @@ Para qué sirve (v1): humor y bromas internas, roasts entre colegas, opinar de f
 | Modelo a comparar | Qwen3 30B-A3B abliterated con expertos volcados a RAM (`-ncmoe`) |
 | Modelo descartado | `Qwen3.8-Distill-35B-A3B-Coder-Abliterated`: prueba de concepto, cuantización a 2 bits, orientado a código y con build propio de ROCmFPX |
 | WhatsApp | Baileys (paquete npm `baileys`), no oficial; número secundario |
-| Lenguaje | TypeScript estricto, Node 22 LTS, pnpm |
+| Lenguaje | TypeScript estricto, Node 24 LTS, pnpm |
 | Pruebas | Vitest + simulador propio |
 | Arquitectura | Features colocadas en `src/features/<nombre>/`, puertos y adaptadores, comprobada con dependency-cruiser |
 | Git | `main` -> `dev` -> ramas `feat/*`, `fix/*`, `chore/*`; los agentes hacen commit, push y abren PR hacia `dev`; **Albert hace todos los merges a mano** |
