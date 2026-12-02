@@ -131,6 +131,22 @@ describe('decideInvocation', () => {
     expect(decision).toEqual({ invoked: true, via: 'reply', text: 'hola bot' });
   });
 
+  it('removes the bot mention token from a quoted reply too', () => {
+    const decision = decideInvocation({
+      message: {
+        ...baseFixture(),
+        text: `@${BOT_ID} y vos qué opinás`,
+        quotedSenderId: BOT_ID,
+      },
+      prefix: PREFIX,
+      botIds: BOT_IDS,
+      allowedChats: ALLOWED_CHATS,
+      connectedAt: CONNECTED_AT,
+    });
+
+    expect(decision).toEqual({ invoked: true, via: 'reply', text: 'y vos qué opinás' });
+  });
+
   it('rule 8: ignores a message that does not address the bot', () => {
     const decision = decideInvocation({
       message: { ...baseFixture(), text: 'hola grupo' },
