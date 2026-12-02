@@ -1,7 +1,7 @@
 import { createInterface } from 'node:readline/promises';
 import type { Readable, Writable } from 'node:stream';
 import type { LlmClient, LlmFailureReason } from '../features/llm/index.ts';
-import { SIM_SYSTEM_PROMPT } from './persona.ts';
+import { SYSTEM_PROMPT } from '../features/conversation/index.ts';
 
 const EXIT_COMMANDS = new Set(['/salir', '/exit', '/quit']);
 
@@ -56,7 +56,7 @@ export async function runRepl(options: ReplOptions): Promise<void> {
 
       const result = await options.llm.complete({
         messages: [
-          { role: 'system', content: SIM_SYSTEM_PROMPT },
+          { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: text },
         ],
         maxTokens: options.maxTokens,

@@ -3,6 +3,8 @@ import { ScenarioError, loadScenario, parseScenario } from './scenario.ts';
 
 const VALID = {
   name: 'hola',
+  allowedChats: ['120363000000000001@g.us'],
+  botIds: ['34600000009@s.whatsapp.net'],
   messages: [
     {
       chatId: '120363000000000001@g.us',
@@ -15,12 +17,27 @@ const VALID = {
 };
 
 describe('parseScenario', () => {
-  it('accepts a scenario with messages and replies', () => {
-    expect(parseScenario(VALID)).toEqual(VALID);
+  it('accepts a scenario with an allowlist, bot ids, messages and replies', () => {
+    expect(parseScenario(VALID)).toMatchObject({
+      name: 'hola',
+      allowedChats: VALID.allowedChats,
+      botIds: VALID.botIds,
+      replies: ['Hola colega'],
+    });
+  });
+
+  it('defaults a message to a human, non quoted message', () => {
+    const scenario = parseScenario(VALID);
+
+    expect(scenario.messages[0]).toMatchObject({ fromSelf: false, senderIsBot: false });
   });
 
   it('rejects a scenario without messages, naming the field', () => {
     expect(() => parseScenario({ ...VALID, messages: [] })).toThrow(/messages/);
+  });
+
+  it('rejects a scenario without an allowlist', () => {
+    expect(() => parseScenario({ ...VALID, allowedChats: [] })).toThrow(/allowedChats/);
   });
 
   it('rejects a message with an invalid timestamp', () => {
