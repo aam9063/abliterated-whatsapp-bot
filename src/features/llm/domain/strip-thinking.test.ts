@@ -19,6 +19,14 @@ describe('stripThinking', () => {
     expect(stripThinking('  Hola colega  ')).toBe('Hola colega');
   });
 
+  it('removes a stray closing tag with no opening tag', () => {
+    expect(stripThinking('</think>Soy el bot del grupo')).toBe('Soy el bot del grupo');
+  });
+
+  it('removes stray closing tags anywhere in the answer', () => {
+    expect(stripThinking('Hola </think> colega')).toBe('Hola  colega');
+  });
+
   it('matches the tag case-insensitively', () => {
     expect(stripThinking('<THINK>ruido</THINK>Hola')).toBe('Hola');
   });
