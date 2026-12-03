@@ -11,6 +11,8 @@ Un bot para el grupo de WhatsApp de Albert y sus amigos, impulsado por un **mode
 
 Para qué sirve (v1): humor y bromas internas, roasts entre colegas, opinar de fútbol y del fantasy, resumir lo que se ha hablado, trivia y conversación libre cuando alguien lo invoca.
 
+Voz del bot (decisión de Albert, 2026-12-03): **castellano de España con tuteo**. Nada de voseo ni de español rioplatense, ni en el prompt de persona ni en los mensajes fijos del bot. Pedido textual: «Quiero que el bot hable sin voseo, sino en castellano de españa, nada de rioplatense por favor».
+
 Éxito de v1: en un grupo de pruebas, `!bot <texto>` obtiene una respuesta coherente y con la personalidad definida, sin tumbar la sesión de WhatsApp, sin responder fuera de lo permitido y con un interruptor de apagado que funciona.
 
 ## 2. Alcance

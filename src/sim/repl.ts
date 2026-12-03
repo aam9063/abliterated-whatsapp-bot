@@ -6,8 +6,8 @@ import { SYSTEM_PROMPT } from '../features/conversation/index.ts';
 const EXIT_COMMANDS = new Set(['/salir', '/exit', '/quit']);
 
 const FAILURE_REPLIES: Readonly<Record<LlmFailureReason, string>> = {
-  busy: 'Estoy ocupado con otra respuesta, probá en un rato.',
-  timeout: 'Me colgué pensando, no llegué a responder.',
+  busy: 'Estoy ocupado con otra respuesta, prueba en un rato.',
+  timeout: 'Me he quedado pensando y no he llegado a responder.',
   unavailable: 'No puedo hablar con el modelo ahora mismo.',
 };
 
@@ -39,7 +39,7 @@ export async function runRepl(options: ReplOptions): Promise<void> {
   options.write('Simulador interactivo. Escribí /salir para cortar.');
 
   try {
-    terminal.setPrompt('vos> ');
+    terminal.setPrompt('tú> ');
     prompt();
 
     for await (const raw of terminal) {

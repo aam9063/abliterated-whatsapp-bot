@@ -82,8 +82,18 @@ describe('buildPrompt', () => {
     expect(estimateTokens('abcdef')).toBe(2);
   });
 
-  it('exposes the Spanish persona from the sim as the system prompt', () => {
-    expect(SYSTEM_PROMPT.split('\n')[0]).toBe('Sos el bot del grupo de WhatsApp de un grupo de amigos.');
-    expect(SYSTEM_PROMPT).toContain('español');
+  it('exposes a Castilian Spanish persona as the system prompt', () => {
+    expect(SYSTEM_PROMPT.split('\n')[0]).toBe(
+      'Eres el bot del grupo de WhatsApp de un grupo de amigos.',
+    );
+    expect(SYSTEM_PROMPT).toContain('español de España');
+  });
+
+  it('uses no voseo forms in the persona', () => {
+    const voseo = ['Sos ', 'Hablás', 'Respondés', 'inventás', 'rioplatense', 'querés', 'probá'];
+
+    for (const form of voseo) {
+      expect(SYSTEM_PROMPT).not.toContain(form);
+    }
   });
 });

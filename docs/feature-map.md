@@ -42,7 +42,7 @@ updates this file in the same PR.
 
 ## `conversation` (implemented, M2)
 - What it is: remembers what was just said in the group and turns it into the prompt the model receives.
-- Sub-features: `createConversationBuffer(maxMessages)` keeps one bounded ring per chat (a copy on read, `RangeError` below 1); `buildPrompt` puts the system message first and the new turn last, labels human history as `<senderId>: <text>`, maps the bot's own turns to `assistant`, and drops the oldest history until the estimated cost fits the budget, never dropping the system message or the new turn; `estimateTokens` uses 4 characters per token; `SYSTEM_PROMPT` is the Spanish persona.
+- Sub-features: `createConversationBuffer(maxMessages)` keeps one bounded ring per chat (a copy on read, `RangeError` below 1); `buildPrompt` puts the system message first and the new turn last, labels human history as `<senderId>: <text>`, maps the bot's own turns to `assistant`, and drops the oldest history until the estimated cost fits the budget, never dropping the system message or the new turn; `estimateTokens` uses 4 characters per token; `SYSTEM_PROMPT` is the persona: Castilian Spanish from Spain, tuteo (no voseo, no Rioplatense), short replies.
 - How to reach it: `pnpm test` (unit tests) and the simulator scenarios; the pipeline that calls it arrives in the next slice.
 - Chat commands: none.
 - Config keys: `HISTORY_MAX_MESSAGES` (20) and `CONTEXT_TOKEN_BUDGET` (3000), consumed by the pipeline in the next slice.
