@@ -255,6 +255,24 @@ describe('createBaileysTransport messages', () => {
   });
 });
 
+describe('createBaileysTransport failure isolation', () => {
+  it('logs instead of crashing when a message handler rejects', async () => {
+    const test = harness({});
+    test.transport.onMessage(() => Promise.reject(new Error('boom')));
+    await test.transport.start();
+    test.sockets[0]?.emitConnection({ connection: 'open' });
+    await vi.waitFor(() => {
+      expect(test.logs.join('')).toContain('whatsapp connection open');
+    });
+
+    test.sockets[0]?.emitUpsert(textMessage('!bot hola', 1764670800));
+
+    await vi.waitFor(() => {
+      expect(test.logs.join('')).toContain('whatsapp event handler failed');
+    });
+  });
+});
+
 describe('createBaileysTransport sending', () => {
   it('sends text through the socket and throws before the socket exists', async () => {
     const test = harness({});

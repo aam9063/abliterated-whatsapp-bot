@@ -82,8 +82,14 @@ export function createBaileysTransport(options: BaileysTransportOptions): Transp
   let pairingRequested = false;
   let stopped = false;
 
-  const deliver = async (event: UpsertEvent): Promise<void> => {
-    if (event.type !== 'notify' || handler === undefined || connectedAt === undefined) {
+  // Socket event handlers cannot be awaited, so each task swallows its own rejection.
+  const safely = (event: string, task: () => Promise<unknown>): void => {
+    void task().catch((error: unknown) => {
+      options.logger.error({ event, name: errorName(error) }, 'whatsapp event handler failed');
+    });
+  };
+
+  const deliver = async (event: UpsertEvent): Promise<void> => {    if (event.type !== 'notify' || handler === undefined || connectedAt === undefined) {
       return;
     }
 
@@ -183,13 +189,13 @@ export function createBaileysTransport(options: BaileysTransportOptions): Transp
     socket = created.socket;
 
     created.socket.ev.on('creds.update', () => {
-      void created.saveCreds();
+      safely('creds.update', created.saveCreds);
     });
     created.socket.ev.on('messages.upsert', (event) => {
-      void deliver(event);
+      safely('messages.upsert', () => deliver(event));
     });
     created.socket.ev.on('connection.update', (update) => {
-      void onUpdate(created.socket, update);
+      safely('connection.update', () => onUpdate(created.socket, update));
     });
   };
 
