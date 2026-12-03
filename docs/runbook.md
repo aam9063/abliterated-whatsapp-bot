@@ -149,40 +149,70 @@ the connection and silence the whole scenario.
 | `stale` | a message older than `connectedAt` is ignored |
 | `injection` | an attempt to dump `.env` is answered normally; no `tools`/`functions` in the request |
 
-## Local model server (milestone M1 — not verified yet)
+## Local model server (M1 — verified on 2026-12-03)
 
-The plan from `BRIEF.md` §3: `llama.cpp` `llama-server` on `http://127.0.0.1:8080`, model
-Qwen3 14B abliterated GGUF Q4_K_M. Health and model probes:
+Verified on this machine, not copied from a tutorial. Session values and what each command
+actually printed:
+
+| Item | Value |
+|---|---|
+| Binaries | `D:\llama-cuda135\` (llama.cpp build **b12939**, Windows **CUDA 13.5** x64) |
+| Why not the CUDA 12.4 build | Its `CUDA : ARCHS = 500,610,700,750,800,860,890,900` has no `120`; the RTX 5070 is sm_120, so tensors loaded into VRAM but compute fell back to CPU: **2.84 tok/s**. The 13.5 build reports `ARCHS = 750,800,860,890,900,1030,1200,1210` |
+| Model | `D:\models\huihui-ai_Qwen3-14B-abliterated-Q4_K_M.gguf` (8.4 GiB, `bartowski/huihui-ai_Qwen3-14B-abliterated-GGUF`) |
+| LLM_MODEL | the id returned by `/v1/models`, i.e. the full path string |
+| VRAM | **10513 MiB of 12199** with `-c 4096 --parallel 1`; `-c 8192` does not fit with 4 slots |
+| Chat template | the GGUF ships a generic 208-char template, so the model echoes the system prompt. Fetch the real one: `curl -L -o D:\llama\qwen3-dense.jinja https://raw.githubusercontent.com/ggml-org/llama.cpp/master/models/templates/Qwen-Qwen3-0.6B.jinja` (4116 chars) |
+
+Launch (the exact command that was verified):
 
 ```
-curl http://127.0.0.1:8080/health
-curl http://127.0.0.1:8080/v1/models
+D:\llama-cuda135\llama-server.exe -m D:\models\huihui-ai_Qwen3-14B-abliterated-Q4_K_M.gguf ^
+  --host 127.0.0.1 --port 8080 -ngl 99 -c 4096 --parallel 1 ^
+  --reasoning off --jinja --chat-template-file D:\llama\qwen3-dense.jinja --cors-origins http://127.0.0.1:8080
 ```
 
-In PowerShell use `curl.exe`. The exact CUDA build and flags that work on Blackwell (RTX 5070,
-uncertainty 2) and the measured latency and tokens/second (uncertainty 7) are **not verified
-yet**; the level-2 checklist below is Albert's run to close level 2. Uncertainty 5 was already
-closed from upstream docs: llama.cpp PR #13196 added per-request `chat_template_kwargs`
-(`enable_thinking: false`) and PR #13771 added `--reasoning-budget 0`; the server flag is the
-hard guarantee while the per-request field is the soft one, ignored by builds without #13196.
+Flag notes, all verified against `--help` of this build:
 
-Model weights live outside the repository (`*.gguf` is git-ignored) and are never downloaded
-by an agent.
+- `--reasoning off` is the real flag (`-rea`); there is **no** `--reasoning-budget` in this build.
+- `--parallel 1` matters: the default created 4 slots and 4x the KV cache for the same `-c`.
+- `--jinja` is already the default; kept explicit because `chat_template_kwargs` depends on it.
+- `-fa on` is optional here: Flash Attention defaults to `auto`.
+- `--cors-origins http://127.0.0.1:8080` closes a warning this build prints at startup: with no API
+  key and CORS at `*`, any page open in the browser could post to the local server. Verified: the
+  warning disappears and a request declaring `Origin: http://evil.example` no longer receives a
+  matching `Access-Control-Allow-Origin`. The bot itself is a Node client and sends no `Origin`, so
+  it is unaffected.
 
-## Level 2 checklist (Albert) — model real, no WhatsApp — not verified yet
+Probes:
 
-1. Start `llama-server` with the GGUF path of the model and the recommended
-   `--reasoning-budget 0` (server-side hard guarantee against Qwen3 thinking; the client also
-   sends `chat_template_kwargs:{enable_thinking:false}` by default). The exact launch command
-   for this machine is **not verified** (CUDA build for the RTX 5070, uncertainty 2).
-2. Probe the server: `curl.exe http://127.0.0.1:8080/health` and
-   `curl.exe http://127.0.0.1:8080/v1/models`. Both were **not verified** against a running
-   server; with no server they returned exit code 7 (connection refused).
-3. Run the end-to-end scenario against the real model:
-   `LLM_MODEL=<model-name> pnpm sim -- --scenario fixtures/scenarios/hola.json --live`.
-   **Not verified** — this is the step the checklist exists for.
-4. Judge the reply's coherence (S2) and record latency and tokens/second to close
-   uncertainty 7; `pnpm bench:llm` is the intended tool and is also **not verified**.
+```
+curl.exe http://127.0.0.1:8080/health      -> {"status":"ok"}
+curl.exe http://127.0.0.1:8080/props       -> "chat_template" length must be ~4116, not 208
+curl.exe http://127.0.0.1:8080/v1/models   -> id == the model path, use it as LLM_MODEL
+```
+
+Measured numbers (6 real requests, ~70 output tokens each, warm session):
+
+| Metric | Value |
+|---|---|
+| Generation | 62.3–65.9 tok/s (p50 ≈ 62.7, p95 ≈ 65.9) |
+| Total per reply (server) | 1034–1330 ms (p50 ≈ 1096, p95 ≈ 1330) |
+| Simulator end to end | ~1124 ms wall for a one-message scenario |
+| Prompt eval | 1369 tok/s on a cold prompt; later prompts reuse the cache (~60 tok/s of new tokens) |
+| Model load | ~33 s cold, ~3 s when the file is in the OS page cache |
+
+The brief's target was p95 < 20 s for a visible reply: the measured p95 is ~1.3 s, roughly 15x better.
+`pnpm bench:llm` (the formal benchmark) still does not exist; these numbers come from the server's
+own `timings` block.
+
+Troubleshooting, from what actually happened here:
+
+| Symptom | Cause and fix |
+|---|---|
+| ~3 tok/s with the GPU showing VRAM used | the CUDA build has no kernels for sm_120; use a build whose `ARCHS` includes `1200` |
+| The model repeats the system prompt | the GGUF's own template is a 208-char fallback; pass `--chat-template-file` with Qwen3's template |
+| A stray `</think>` appears at the start of a reply | the model emits it even with reasoning off; `stripThinking` removes it since this PR |
+| `CUDA out of memory` | lower `-c` (4096 → 3072); keep `-ngl 99` so the whole model stays on the GPU |
 
 ## WhatsApp session (milestone M3)
 

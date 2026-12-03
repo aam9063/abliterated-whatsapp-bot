@@ -87,3 +87,11 @@ L7 — Evidence (defects found by testing, each fixed and pinned by a test): the
 L8 — Decision (imports): module specifiers use explicit `.ts` extensions (`from './x.ts'`) because Node 24 strips types natively and does not rewrite `./x.js`; `tsconfig.json` sets `allowImportingTsExtensions: true` with `noEmit`. No build step.
 
 Not verified: the real model. `curl http://127.0.0.1:8080/health` returns exit code 7 (connection refused), so `--live` against a real `llama-server` was NOT verified; uncertainties 2 (llama.cpp/CUDA build for the RTX 5070) and 7 (latency p50/p95, tokens per second) stay open. The level-2 checklist for Albert is in `docs/runbook.md`.
+
+L9 — Level 2 verified (2026-12-03), which closes S2 and uncertainty 7 with measurements instead of estimates. Two infrastructure defects had to be fixed first, both found by running the server, not by reading documentation:
+
+1. **Wrong CUDA build.** The first install used the Windows CUDA 12.4 binary; its `CUDA : ARCHS = 500,610,700,750,800,860,890,900` has no `120`, and the RTX 5070 is sm_120. Tensors were loaded into VRAM (11 GB used, so it *looked* right) while compute fell back to CPU: **2.84 tok/s** prompt and 2.94 tok/s generation, 340 ms per token. The CUDA 13.5 build (`ARCHS = 750,800,860,890,900,1030,1200,1210`) fixed it: **1369 tok/s** prompt on a cold cache and **62-66 tok/s** generation.
+2. **The GGUF carries a generic chat template.** `/props` reported a 208-character fallback template, and the model answered by continuing the system prompt. Passing Qwen3's real template (`--chat-template-file`, 4116 chars) produced coherent answers.
+3. A third, smaller one: the model emits a stray closing `</think>` even with reasoning off, which `stripThinking` now removes (test-first, RED observed).
+
+Measured with the verified command (`-c 4096 --parallel 1`, VRAM 10513/12199 MiB), six real requests of ~70 output tokens: generation p50 ≈ 62.7 tok/s and p95 ≈ 65.9 tok/s; total per reply p50 ≈ 1096 ms and p95 ≈ 1330 ms; the simulator end to end ~1124 ms. The brief's target was p95 < 20 s, so the measured p95 is about 15x better. The exact command, probes and pitfalls are in `docs/runbook.md`.
