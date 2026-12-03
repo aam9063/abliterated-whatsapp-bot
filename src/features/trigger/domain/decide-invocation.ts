@@ -23,14 +23,43 @@ export type InvocationDecision =
 const MENTION_TOKEN_PREFIX = '@';
 
 /**
- * Removes every bot mention token (`@` plus the id) and trims the result, so the model
- * never receives a dangling `@<bot id>` as part of the user turn.
+ * WhatsApp identifies the same account in several shapes: `34600000009@s.whatsapp.net`,
+ * `34600000009:12@s.whatsapp.net` (a device), `99887766554433@lid`, or just the number rendered
+ * inside a mention text. Comparisons and mention stripping work on the user part so a device
+ * suffix never hides a real match.
+ */
+function userPart(jid: string): string {
+  const withoutServer = jid.split('@')[0] ?? jid;
+
+  return withoutServer.split(':')[0] ?? withoutServer;
+}
+
+function mentionTokens(botId: string): readonly string[] {
+  const withoutServer = botId.split('@')[0] ?? botId;
+  const tokens = [botId, withoutServer, userPart(botId)];
+
+  return [...new Set(tokens)].sort((left, right) => right.length - left.length);
+}
+
+function isBotUser(jid: string | undefined, botIds: readonly string[]): boolean {
+  if (jid === undefined) {
+    return false;
+  }
+
+  return botIds.some((botId) => userPart(botId) === userPart(jid));
+}
+
+/**
+ * Removes every form of the bot mention (`@<jid>`, `@<device jid>` or `@<number>`) and trims the
+ * result, so the model never receives a dangling mention token as part of the user turn.
  */
 function stripBotMentions(text: string, botIds: readonly string[]): string {
-  const withoutMentions = botIds.reduce(
-    (current, botId) => current.replaceAll(MENTION_TOKEN_PREFIX + botId, ''),
-    text,
-  );
+  const withoutMentions = botIds
+    .flatMap(mentionTokens)
+    .reduce(
+      (current, token) => current.replaceAll(MENTION_TOKEN_PREFIX + token, ''),
+      text,
+    );
 
   return withoutMentions.trim();
 }
@@ -66,11 +95,11 @@ export function decideInvocation(request: InvocationRequest): InvocationDecision
     };
   }
 
-  if (botIds.some((botId) => message.mentions?.includes(botId) === true)) {
+  if (message.mentions?.some((mention) => isBotUser(mention, botIds)) === true) {
     return { invoked: true, via: 'mention', text: stripBotMentions(text, botIds) };
   }
 
-  if (message.quotedSenderId !== undefined && botIds.includes(message.quotedSenderId)) {
+  if (isBotUser(message.quotedSenderId, botIds)) {
     return { invoked: true, via: 'reply', text: stripBotMentions(text, botIds) };
   }
 

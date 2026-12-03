@@ -17,7 +17,8 @@
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm arch && pnpm hygiene",
     "sim": "node src/main.ts sim",
     "sim:repl": "node src/main.ts sim --repl",
-    "dev:sim": "node src/main.ts sim --scenario fixtures/scenarios/hola.json"
+    "dev:sim": "node src/main.ts sim --scenario fixtures/scenarios/hola.json",
+    "dev:wa": "node src/main.ts wa"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -30,6 +31,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "baileys": "^7.0.0",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   }

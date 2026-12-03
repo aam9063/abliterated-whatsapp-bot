@@ -1,8 +1,16 @@
+import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { createBot } from './app.ts';
 import { ConfigError, loadConfig } from './config/index.ts';
 import { createFakeLlm, createHttpLlmClient, type LlmClient } from './features/llm/index.ts';
-import { createFakeTransport } from './features/transport-whatsapp/index.ts';
+import {
+  createBaileysSocketFactory,
+  createBaileysTransport,
+  createFakeTransport,
+  createSendToChat,
+} from './features/transport-whatsapp/index.ts';
+import { systemClock } from './infra/clock.ts';
 import { createFileLogger } from './infra/logger.ts';
 import {
   ScenarioError,
@@ -79,11 +87,63 @@ async function runSim(argv: readonly string[]): Promise<number> {
   return EXIT_OK;
 }
 
+async function runWhatsApp(): Promise<number> {
+  const config = loadConfig();
+
+  if (config.allowedChats.length === 0) {
+    process.stderr.write('ALLOWED_GROUPS is empty: refusing to start the real transport.\n');
+    return EXIT_FAILURE;
+  }
+
+  if (!existsSync(config.waAuthDir) && config.waPhoneNumber === undefined) {
+    process.stderr.write(
+      `No session in ${config.waAuthDir} and no WA_PHONE_NUMBER: set the secondary number to pair.\n`,
+    );
+    return EXIT_FAILURE;
+  }
+
+  const logger = createFileLogger({ level: config.logLevel, file: config.logFile });
+  const transport = createBaileysTransport({
+    createSocket: createBaileysSocketFactory({ authDir: config.waAuthDir }),
+    ...(config.waPhoneNumber === undefined ? {} : { phoneNumber: config.waPhoneNumber }),
+    clock: systemClock,
+    logger,
+  });
+  const bot = createBot({
+    config,
+    transport,
+    sendToChat: createSendToChat((chatId, text) => transport.send(chatId, text), config.allowedChats),
+    llm: buildLiveClient(),
+    clock: systemClock,
+    logger,
+    botIds: config.botIds,
+  });
+
+  await bot.start();
+  write('whatsapp transport started; Ctrl+C to stop.');
+
+  await new Promise<void>((resolve) => {
+    process.once('SIGINT', () => {
+      resolve();
+    });
+    process.once('SIGTERM', () => {
+      resolve();
+    });
+  });
+
+  await bot.stop();
+  return EXIT_OK;
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv;
 
   if (command === 'sim') {
     return runSim(rest);
+  }
+
+  if (command === 'wa') {
+    return runWhatsApp();
   }
 
   process.stderr.write(`${USAGE}\n`);

@@ -1,0 +1,20 @@
+{
+  "type": "notify",
+  "messages": [
+    {
+      "key": {
+        "remoteJid": "120363000000000001@g.us",
+        "participant": "34600000001@s.whatsapp.net",
+        "fromMe": false,
+        "id": "YZAB1234"
+      },
+      "message": {
+        "imageMessage": {
+          "mimetype": "image/jpeg",
+          "caption": ""
+        }
+      },
+      "messageTimestamp": 1764670804
+    }
+  ]
+}

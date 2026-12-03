@@ -17,6 +17,7 @@ const CANARY = 'canario-8f3a2b-no-debe-aparecer';
 
 interface Harness {
   readonly bot: Bot;
+  readonly typing: readonly string[];
   readonly logger: Logger;
   readonly logs: string[];
   readonly sent: readonly { readonly chatId: string; readonly text: string }[];
@@ -50,7 +51,7 @@ function harness(options: HarnessOptions = {}): Harness {
     botIds: [BOT],
   });
 
-  return { bot, logger, logs, sent: transport.sent };
+  return { bot, logger, logs, sent: transport.sent, typing: transport.typing };
 }
 
 function message(text: string, overrides?: Partial<IncomingMessage>): IncomingMessage {
@@ -92,6 +93,24 @@ describe('createBot privacy (canary)', () => {
     }
 
     expect(logs.join('')).not.toContain(CANARY);
+  });
+});
+
+describe('createBot typing signal', () => {
+  it('signals typing in the chat before the model is called', async () => {
+    const { bot, typing } = harness({ replies: ['una respuesta'] });
+
+    await bot.handle(message('!bot hola'));
+
+    expect(typing).toEqual([GROUP]);
+  });
+
+  it('does not signal typing for a message it ignores', async () => {
+    const { bot, typing } = harness({ replies: ['una respuesta'] });
+
+    await bot.handle(message('che, ¿vieron el partido?'));
+
+    expect(typing).toEqual([]);
   });
 });
 

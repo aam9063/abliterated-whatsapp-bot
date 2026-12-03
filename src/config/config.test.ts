@@ -17,6 +17,8 @@ const DEFAULTS = {
   rateGlobalPerMinute: 10,
   logLevel: 'info',
   logFile: 'logs/app.log',
+  waAuthDir: 'auth',
+  botIds: [],
 };
 
 describe('loadConfig', () => {
@@ -71,6 +73,13 @@ describe('loadConfig', () => {
 
   it('rejects a negative queue size', () => {
     expect(() => loadConfig({ LLM_QUEUE_MAX: '-1' })).toThrow(/LLM_QUEUE_MAX/);
+  });
+
+  it('reads the whatsapp session dir and an optional pairing number', () => {
+    const config = loadConfig({ WA_AUTH_DIR: 'auth-test', WA_PHONE_NUMBER: '34600000009' });
+
+    expect(config.waAuthDir).toBe('auth-test');
+    expect(config.waPhoneNumber).toBe('34600000009');
   });
 
   it('rejects an unknown log level', () => {
