@@ -195,6 +195,30 @@ describe('decideInvocation', () => {
     expect(decision).toEqual({ invoked: true, via: 'prefix', text: '' });
   });
 
+  it('strips a mention rendered as a bare number', () => {
+    const decision = decideInvocation({
+      message: { ...baseFixture(), text: '@34600000009 hola', mentions: ['34600000009@s.whatsapp.net'] },
+      prefix: PREFIX,
+      botIds: ['34600000009@s.whatsapp.net'],
+      allowedChats: ALLOWED_CHATS,
+      connectedAt: CONNECTED_AT,
+    });
+
+    expect(decision).toEqual({ invoked: true, via: 'mention', text: 'hola' });
+  });
+
+  it('matches a bot id that carries a device suffix against a plain mention', () => {
+    const decision = decideInvocation({
+      message: { ...baseFixture(), text: '@34600000009 hola', mentions: ['34600000009@s.whatsapp.net'] },
+      prefix: PREFIX,
+      botIds: ['34600000009:12@s.whatsapp.net'],
+      allowedChats: ALLOWED_CHATS,
+      connectedAt: CONNECTED_AT,
+    });
+
+    expect(decision).toEqual({ invoked: true, via: 'mention', text: 'hola' });
+  });
+
   it('does not invoke on a mention of somebody who is not the bot', () => {
     const decision = decideInvocation({
       message: {
