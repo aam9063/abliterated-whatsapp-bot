@@ -1,5 +1,11 @@
 {
   "name": "hola",
+  "allowedChats": [
+    "120363000000000001@g.us"
+  ],
+  "botIds": [
+    "34600000009@s.whatsapp.net"
+  ],
   "messages": [
     {
       "chatId": "120363000000000001@g.us",
@@ -8,5 +14,7 @@
       "at": "2026-12-02T10:00:00.000Z"
     }
   ],
-  "replies": ["Soy el bot del grupo. Todavía estoy armándome, pero ya sé contestar."]
+  "replies": [
+    "Soy el bot del grupo. Todavía estoy armándome, pero ya sé contestar."
+  ]
 }

@@ -90,3 +90,7 @@ buildPrompt({..., userText: '¿y ahora?', contextTokenBudget: 30}).map(m => m.ro
 So the estimated total can exceed the budget when the system message plus the new turn alone do not fit; the assembler then keeps both and drops the whole history rather than sending a prompt without instructions or without the question. The 3000-token production budget leaves 67 far from the ceiling.
 
 `pnpm check` green after the slice: 14 test files / 83 tests, dependency-cruiser 38 modules with 0 violations, `repo hygiene: ok (67 tracked files)`.
+
+L7 — Slice 3 (`feat/m2-guardrails-and-pipeline`, after PR #7 merged as `0deaa11`). Scope: S1 (rate limits and output filter), S2 (acceptance through the simulator), S5 (privacy), S7 (no tools) and the pipeline in `src/app.ts`. It also closes the earlier review's advisory finding `R3-001`: the quoted-reply path now strips `@<bot id>` tokens too, pinned by a test that failed before the fix (`via: 'reply'` with the token still present) and passes after it.
+
+L8 — Evidence (slice 3, observed): the ten scenarios now run through the whole pipeline; seven replies, six silences (`not-invoked`, the fourth `spam` invocation, `own-message`, `other-bot`, `chat-not-allowed`, `stale`). Subscription to the real log file after that run: only metadata, `grep` over five message/reply fragments returned 0, and the only events were `outbound message sent` (7) and `invocation rate limited` (1). `pnpm check` green: 19 test files / 108 tests, dependency-cruiser 41 modules with 0 violations, `repo hygiene: ok (82 tracked files)`.

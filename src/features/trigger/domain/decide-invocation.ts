@@ -71,7 +71,7 @@ export function decideInvocation(request: InvocationRequest): InvocationDecision
   }
 
   if (message.quotedSenderId !== undefined && botIds.includes(message.quotedSenderId)) {
-    return { invoked: true, via: 'reply', text: text.trim() };
+    return { invoked: true, via: 'reply', text: stripBotMentions(text, botIds) };
   }
 
   return { invoked: false, reason: 'not-addressed' };

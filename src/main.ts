@@ -1,12 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { ConfigError, loadConfig } from './config/index.ts';
-import {
-  createFakeLlm,
-  createHttpLlmClient,
-  type LlmClient,
-} from './features/llm/index.ts';
+import { createFakeLlm, createHttpLlmClient, type LlmClient } from './features/llm/index.ts';
 import { createFakeTransport } from './features/transport-whatsapp/index.ts';
+import { createFileLogger } from './infra/logger.ts';
 import {
   ScenarioError,
   UsageError,
@@ -47,6 +44,7 @@ function buildLiveClient(): LlmClient {
 async function runSim(argv: readonly string[]): Promise<number> {
   const args = parseArgs(argv);
   const config = loadConfig();
+  const logger = createFileLogger({ level: config.logLevel, file: config.logFile });
 
   if (args.mode === 'repl') {
     const llm = args.live
@@ -67,7 +65,8 @@ async function runSim(argv: readonly string[]): Promise<number> {
     scenario,
     transport: createFakeTransport(),
     llm,
-    maxTokens: config.llmMaxTokens,
+    config,
+    logger,
   });
 
   write(transcript);
