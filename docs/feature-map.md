@@ -70,15 +70,15 @@ updates this file in the same PR.
 - External systems involved: none (pure domain, time only through the `Clock` port).
 - Known pitfalls: limits are config values, never literals in logic (enforced by `no-magic-numbers`); the window is closed at exactly 60 s, so a check landing on the boundary is already allowed again.
 
-## `admin` (planned, M4)
-- What it is: pause, resume and report the bot state.
-- Sub-features: authorization of configured administrators, pause/resume, status report.
-- How to reach it: chat commands in the allowlisted group.
+## `admin` (implemented, M4)
+- What it is: pause, resume and ask how the bot is doing, without shell access.
+- Sub-features: `parseAdminCommand` (the three control words, exact match after the trigger stripped the prefix), `isAdministrator` comparing user parts, `adminReply` producing the Castilian replies, and the in-memory pause flag with answered/ignored/rate-limited counters in the pipeline.
+- How to reach it: chat commands in an allowlisted chat, from an id listed in `ADMIN_IDS`.
 - Chat commands: `!bot pausa`, `!bot reanuda`, `!bot estado`.
-- Config keys: administrator list.
+- Config keys: `ADMIN_IDS` (comma separated; empty means nobody).
 - Code location: `src/features/admin/`
 - External systems involved: none.
-- Known pitfalls: authorization is a high-risk area; a non-administrator must get no privileged effect and no information leak.
+- Known pitfalls: a command from a non-administrator is answered with silence on purpose (no refusal, no hint); the pause is in memory, so a restart resumes the bot; admin commands skip the rate limiter so a paused bot cannot lock its own administrator out.
 
 ## `config` (implemented, M1)
 - What it is: the only place that reads environment variables; every other module receives validated values at construction.

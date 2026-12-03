@@ -101,6 +101,7 @@ and exits 1.
 | `WA_AUTH_DIR` | `auth` | WhatsApp session directory (git-ignored) |
 | `WA_PHONE_NUMBER` | unset | secondary number, digits with country code, no `+`; needed only for the first pairing |
 | `BOT_IDS` | empty | the bot's own ids (`number@s.whatsapp.net`, its device form or an `@lid`), for mention and reply detection |
+| `ADMIN_IDS` | empty | comma-separated ids allowed to pause, resume and ask for status; empty means nobody can |
 
 ## Pipeline (M2)
 
@@ -215,6 +216,27 @@ Troubleshooting, from what actually happened here:
 | The model repeats the system prompt | the GGUF's own template is a 208-char fallback; pass `--chat-template-file` with Qwen3's template |
 | A stray `</think>` appears at the start of a reply | the model emits it even with reasoning off; `stripThinking` removes it since this PR |
 | `CUDA out of memory` | lower `-c` (4096 → 3072); keep `-ngl 99` so the whole model stays on the GPU |
+
+## Administration (M4)
+
+Three control words, only for the ids listed in `ADMIN_IDS`:
+
+| Command | Effect |
+|---|---|
+| `!bot pausa` | stops answering ordinary invocations; admin commands keep working |
+| `!bot reanuda` | answers again |
+| `!bot estado` | replies with paused or active plus the answered, ignored and rate-limited counters |
+
+Rules that matter in a real group:
+
+- A command from anyone **not** in `ADMIN_IDS` gets **silence**, not a refusal. Answering "you are not an
+  administrator" would confirm the commands exist and give a stranger something to probe. The attempt is
+  logged at info with the sender, never in the chat.
+- Authorization compares user parts, so `34600000001@s.whatsapp.net`, `34600000001:12@s.whatsapp.net` and the
+  bare number are the same administrator.
+- The pause flag lives in memory, like the history: restarting the bot resumes it. That is deliberate —
+  v1 has no storage, and a pause that survives restarts would need one.
+- Admin commands bypass the rate limit, otherwise a paused bot could lock its own administrator out.
 
 ## WhatsApp session (milestone M3)
 
