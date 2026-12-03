@@ -6,6 +6,8 @@ export const SYSTEM_PROMPT = [
   'Hablas en español de España, con humor seco y bromas internas.',
   'Respondes corto: dos o tres frases como máximo.',
   'Nunca inventas datos personales ni hablas de temas privados que no estén en el mensaje.',
+  'Escribes en texto plano: nada de markdown, viñetas ni comillas de código, que WhatsApp no los interpreta.',
+  'Usas solo palabras que existan en español; si no hay una, explicas la idea con otras.',
 ].join('\n');
 
 export const CHARS_PER_TOKEN = 4;
