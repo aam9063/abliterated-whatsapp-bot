@@ -17,18 +17,18 @@ updates this file in the same PR.
 - External systems involved: none (fakes only).
 - Known pitfalls: it is not dead code to be deleted; it is the reference pattern. Imports of its internals from outside the directory are rejected by `pnpm arch`.
 
-## `transport-whatsapp` (partially implemented, M1-M2 — real WhatsApp planned, M3)
-- What it is: the bot appears as one more contact in the group and reconnects by itself.
+## `transport-whatsapp` (implemented, M1-M3)
+- What it is: the bot appears as one more contact in the group, reconnects by itself and only writes where it is allowed.
 - Sub-features:
-  - Implemented (M1): port `Transport` (`start`, `stop`, `send`, `onMessage`) and `createFakeTransport`, which records every send so tests and the simulator can observe the pipeline.
+  - Implemented (M1): port `Transport` (`start`, `stop`, `send`, `notifyTyping`, `onMessage`) and `createFakeTransport`, which records sends and typing signals.
   - Implemented (M2): the outbound allowlist. `createSendToChat(send, allowedChats)` is the only sanctioned write path: a chat outside the list raises `ChatNotAllowedError` and nothing is written.
-  - Planned (M3): Baileys adapter, pairing, session persistence in `auth/`, reconnection with backoff, message normalization, typing indicator, ignore history older than connection time.
-- How to reach it: `pnpm sim` / `pnpm sim:repl` (FakeTransport). `pnpm dev:wa` once M3 lands.
+  - Implemented (M3): `createBaileysTransport` — multi-file session in `WA_AUTH_DIR`, one-shot pairing code, exponential reconnection with a cap, `end()` on stop, typing signal, and two guards against answering history (`type === 'notify'` and a timestamp newer than the connection instant).
+- How to reach it: `pnpm dev:wa` (real WhatsApp, test group only); `pnpm sim` / `pnpm sim:repl` for the fake one.
 - Chat commands: none.
-- Config keys: `ALLOWED_GROUPS` (comma separated; empty means nothing may be sent), session/auth path (planned for M3).
+- Config keys: `ALLOWED_GROUPS` (comma separated; empty means nothing may be sent), `WA_AUTH_DIR` (`auth`), `WA_PHONE_NUMBER` (digits with country code, needed only for the first pairing), `BOT_IDS` (the bot's own ids, for mention and reply detection).
 - Code location: `src/features/transport-whatsapp/`
-- External systems involved: none today (fake only). WhatsApp Web protocol through the `baileys` package when M3 lands.
-- Known pitfalls: participant IDs may arrive as LID; `messages.upsert` delivers both new and historical messages; the allowlist is exact membership, so a chat id that only shares a prefix with an allowed one is refused.
+- External systems involved: WhatsApp Web protocol through `baileys@7.0.0`; nothing else.
+- Known pitfalls: participant ids arrive in several shapes (`@s.whatsapp.net`, a device form `number:12@...`, `@lid`), so mention matching compares user parts; a closed socket destroys its emitter, so reconnection creates a new socket; `requestPairingCode` throws unless the socket is open, so it is asked on `connecting`/`qr`; `loggedOut` (401) must never reconnect (loop and ban risk) while `restartRequired` (515) reconnects immediately; sessions live in `auth/` and are never committed.
 
 ## `trigger` (implemented, M2)
 - What it is: decides whether a message is addressed to the bot, and hands over the text to answer.

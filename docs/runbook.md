@@ -98,6 +98,9 @@ and exits 1.
 | `RATE_GLOBAL_PER_MINUTE` | `10` | invocations allowed per group per sliding minute |
 | `LOG_LEVEL` | `info` | pino level; message text is never logged regardless of level |
 | `LOG_FILE` | `logs/app.log` | JSON-lines log destination (git-ignored) |
+| `WA_AUTH_DIR` | `auth` | WhatsApp session directory (git-ignored) |
+| `WA_PHONE_NUMBER` | unset | secondary number, digits with country code, no `+`; needed only for the first pairing |
+| `BOT_IDS` | empty | the bot's own ids (`number@s.whatsapp.net`, its device form or an `@lid`), for mention and reply detection |
 
 ## Pipeline (M2)
 
@@ -181,12 +184,56 @@ by an agent.
 4. Judge the reply's coherence (S2) and record latency and tokens/second to close
    uncertainty 7; `pnpm bench:llm` is the intended tool and is also **not verified**.
 
-## WhatsApp session (milestone M3 — not verified yet)
+## WhatsApp session (milestone M3)
 
-`auth/` holds the Baileys session and is git-ignored. Pairing (QR or pairing code) is always
-done by Albert with the secondary number. An agent may run the real-WhatsApp entry point only
-when `auth/` exists and `ALLOWED_GROUPS` contains the test group alone. The real friends group
-is never used by an agent.
+`auth/` holds the Baileys session and is git-ignored. Pairing is **always** done by Albert, with
+the secondary number and a test group — never the real friends group.
+
+### First pairing
+
+1. Put the secondary SIM/eSIM in a phone and verify WhatsApp with it (SMS or call).
+2. Create the **test group** and add your personal number so you can watch it.
+3. In the repo, set the two variables (PowerShell):
+   ```
+   :WA_PHONE_NUMBER="34xxxxxxxxx"      # digits only, country code first
+   :ALLOWED_GROUPS="<test group JID>@g.us"
+   :LLM_MODEL="<id from /v1/models>"
+   ```
+4. Run `pnpm dev:wa`. The console prints a pairing code and the transport waits.
+5. In WhatsApp on the secondary phone: **Dispositivos vinculados** → *Vincular con número de
+   teléfono* → enter the code.
+6. The session is written to `auth/`; the next runs reuse it and no code is asked again.
+
+The bot's own ids are logged on connect. Copy them into `BOT_IDS` so mentions and quoted
+replies are detected (the `!bot` prefix works without it).
+
+### Behaviour that matters when it is running
+
+- Only chats in `ALLOWED_GROUPS` are answered **and** written to; the guard is exact membership.
+- Anything older than the connection instant is dropped, and history messages (`append`) are
+  never answered.
+- `loggedOut` (401) stops the transport instead of reconnecting: the session is gone and a loop
+  would risk the account. `restartRequired` (515) reconnects immediately; any other close backs
+  off 1 s, 2 s, 4 s… capped at 60 s.
+- Ctrl+C ends the socket cleanly. The session is never logged out by the bot.
+
+### Manual checklist (Albert) — not verified by the agent
+
+1. Pair the secondary number (steps above).
+2. Send `!bot hola` in the test group and confirm one reply, not two.
+3. Send a message **without** invoking the bot and confirm silence.
+4. Send four invocations in under a minute and confirm the fourth gets no reply.
+5. Confirm `logs/app.log` has no message text.
+
+**What the agent could not verify:** pairing, a real reply, the real `mentions`/`quotedSenderId`
+shapes and LID vs phone-number ids in a live group. Everything else is covered by recorded-event
+tests in `fixtures/events/`.
+
+### Build approval
+
+`pnpm approve-builds --all` ran the two install scripts this dependency tree declares
+(`baileys` engine check, `protobufjs` postinstall) and recorded them in `pnpm-workspace.yaml`.
+Without that, pnpm refuses to run any script — including `pnpm check`.
 
 ## Git flow
 
