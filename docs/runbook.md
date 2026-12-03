@@ -182,7 +182,10 @@ by an agent.
    `LLM_MODEL=<model-name> pnpm sim -- --scenario fixtures/scenarios/hola.json --live`.
    **Not verified** — this is the step the checklist exists for.
 4. Judge the reply's coherence (S2) and record latency and tokens/second to close
-   uncertainty 7; `pnpm bench:llm` is the intended tool and is also **not verified**.
+   uncertainty 7; `pnpm bench:llm` is the intended tool and is also **not verified**. The formal
+   measurement that does exist is `pnpm eval:llm -- --runs 3 --label "<model>"`: it runs the fixed
+   prompt set in `evals/prompts.json` through the bot's own request shape and writes
+   `evals/reports/<model>.md` (see `evals/README.md`).
 
 ## WhatsApp session (milestone M3)
 
