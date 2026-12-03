@@ -1,0 +1,18 @@
+{
+  "type": "notify",
+  "messages": [
+    {
+      "key": {
+        "remoteJid": "120363000000000001@g.us",
+        "participant": "34600000001@s.whatsapp.net",
+        "participantAlt": "99887766554433@lid",
+        "fromMe": false,
+        "id": "ABCD1234"
+      },
+      "message": {
+        "conversation": "!bot hola"
+      },
+      "messageTimestamp": 1764670800
+    }
+  ]
+}

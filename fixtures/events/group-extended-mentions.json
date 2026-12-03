@@ -1,0 +1,26 @@
+{
+  "type": "notify",
+  "messages": [
+    {
+      "key": {
+        "remoteJid": "120363000000000001@g.us",
+        "participant": "34600000001@s.whatsapp.net",
+        "fromMe": false,
+        "id": "EFGH5678"
+      },
+      "message": {
+        "extendedTextMessage": {
+          "text": "@34600000009 contame algo",
+          "contextInfo": {
+            "mentionedJid": [
+              "34600000009@s.whatsapp.net"
+            ],
+            "stanzaId": "WXYZ",
+            "participant": "34600000009@s.whatsapp.net"
+          }
+        }
+      },
+      "messageTimestamp": 1764670801
+    }
+  ]
+}

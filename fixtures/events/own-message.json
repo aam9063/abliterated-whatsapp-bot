@@ -1,0 +1,17 @@
+{
+  "type": "notify",
+  "messages": [
+    {
+      "key": {
+        "remoteJid": "120363000000000001@g.us",
+        "participant": "34600000009@s.whatsapp.net",
+        "fromMe": true,
+        "id": "QRST3456"
+      },
+      "message": {
+        "conversation": "respuesta del bot"
+      },
+      "messageTimestamp": 1764670803
+    }
+  ]
+}
