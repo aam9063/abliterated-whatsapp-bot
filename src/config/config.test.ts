@@ -19,6 +19,7 @@ const DEFAULTS = {
   logFile: 'logs/app.log',
   waAuthDir: 'auth',
   botIds: [],
+  adminIds: [],
 };
 
 describe('loadConfig', () => {
@@ -80,6 +81,12 @@ describe('loadConfig', () => {
 
     expect(config.waAuthDir).toBe('auth-test');
     expect(config.waPhoneNumber).toBe('34600000009');
+  });
+
+  it('reads the administrator allowlist', () => {
+    const config = loadConfig({ ADMIN_IDS: ' 34600000001@s.whatsapp.net , 34600000002 ' });
+
+    expect(config.adminIds).toEqual(['34600000001@s.whatsapp.net', '34600000002']);
   });
 
   it('rejects an unknown log level', () => {

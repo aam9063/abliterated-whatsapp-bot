@@ -31,6 +31,7 @@ const rawSchema = z.object({
   WA_AUTH_DIR: z.string().min(1).default('auth'),
   WA_PHONE_NUMBER: z.string().min(5).optional(),
   BOT_IDS: chatList,
+  ADMIN_IDS: chatList,
 });
 
 export interface AppConfig {
@@ -52,6 +53,7 @@ export interface AppConfig {
   readonly waAuthDir: string;
   readonly waPhoneNumber?: string;
   readonly botIds: readonly string[];
+  readonly adminIds: readonly string[];
 }
 
 export class ConfigError extends Error {
@@ -81,6 +83,7 @@ export function loadConfig(env: EnvSource = process.env): AppConfig {
     WA_AUTH_DIR: env['WA_AUTH_DIR'],
     WA_PHONE_NUMBER: env['WA_PHONE_NUMBER'],
     BOT_IDS: env['BOT_IDS'],
+    ADMIN_IDS: env['ADMIN_IDS'],
   });
 
   if (!parsed.success) {
@@ -108,6 +111,7 @@ export function loadConfig(env: EnvSource = process.env): AppConfig {
     logFile: parsed.data.LOG_FILE,
     waAuthDir: parsed.data.WA_AUTH_DIR,
     botIds: parsed.data.BOT_IDS,
+    adminIds: parsed.data.ADMIN_IDS,
     ...(parsed.data.WA_PHONE_NUMBER === undefined
       ? {}
       : { waPhoneNumber: parsed.data.WA_PHONE_NUMBER }),

@@ -4,6 +4,8 @@ import {
   buildPrompt,
   createConversationBuffer,
 } from './features/conversation/index.ts';
+import { adminReply, isAdministrator, parseAdminCommand } from './features/admin/index.ts';
+import type { AdminStatus } from './features/admin/index.ts';
 import { createRateLimiter, shapeOutput } from './features/guardrails/index.ts';
 import type { LlmFailureReason } from './features/llm/index.ts';
 import { decideInvocation } from './features/trigger/index.ts';
@@ -50,6 +52,12 @@ export function createBot(options: BotOptions): Bot {
   );
 
   let connectedAt = options.clock.now();
+  let paused = false;
+  let answered = 0;
+  let ignored = 0;
+  let rateLimited = 0;
+
+  const status = (): AdminStatus => ({ paused, answered, ignored, rateLimited });
 
   const deliver = async (
     chatId: string,
@@ -88,9 +96,48 @@ export function createBot(options: BotOptions): Bot {
       return;
     }
 
+    const command = parseAdminCommand(decision.text);
+
+    if (command.kind === 'admin') {
+      if (!isAdministrator(message.senderId, config.adminIds)) {
+        ignored += 1;
+        options.logger.info(
+          { chatId: message.chatId, senderId: message.senderId, action: command.action },
+          'admin command from a non administrator ignored',
+        );
+
+        return;
+      }
+
+      if (command.action === 'pause') {
+        paused = true;
+      }
+
+      if (command.action === 'resume') {
+        paused = false;
+      }
+
+      options.logger.info({ action: command.action, paused }, 'admin command applied');
+
+      await deliver(message.chatId, adminReply(command.action, status()), {
+        senderId: message.senderId,
+        kind: 'notice',
+      });
+
+      return;
+    }
+
+    if (paused) {
+      ignored += 1;
+      options.logger.debug({ chatId: message.chatId }, 'invocation ignored while paused');
+
+      return;
+    }
+
     const rate = limiter.check({ chatId: message.chatId, senderId: message.senderId });
 
     if (!rate.allowed) {
+      rateLimited += 1;
       options.logger.info(
         { chatId: message.chatId, senderId: message.senderId, reason: rate.reason },
         'invocation rate limited',
@@ -154,6 +201,7 @@ export function createBot(options: BotOptions): Bot {
     });
 
     if (delivered) {
+      answered += 1;
       conversations.append(message.chatId, {
         senderId: BOT_SENDER_ID,
         text,
