@@ -45,7 +45,11 @@ export async function runScenario(options: RunScenarioOptions): Promise<RunScena
   const { scenario } = options;
   const clock = simulationClock(scenario, options.clock);
   const transport = options.transport;
-  const config: AppConfig = { ...options.config, allowedChats: scenario.allowedChats };
+  const config: AppConfig = {
+    ...options.config,
+    allowedChats: scenario.allowedChats,
+    adminIds: scenario.adminIds,
+  };
   const bot = createBot({
     config,
     transport,
