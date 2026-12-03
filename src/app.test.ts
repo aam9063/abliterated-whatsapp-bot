@@ -27,6 +27,7 @@ interface HarnessOptions {
   readonly replies?: readonly string[];
   readonly allowedChats?: readonly string[];
   readonly sendAllowlist?: readonly string[];
+  readonly adminIds?: readonly string[];
 }
 
 function harness(options: HarnessOptions = {}): Harness {
@@ -42,7 +43,11 @@ function harness(options: HarnessOptions = {}): Harness {
   const transport = createFakeTransport();
 
   const bot = createBot({
-    config: { ...loadConfig({}), allowedChats: options.allowedChats ?? [GROUP] },
+    config: {
+      ...loadConfig({}),
+      allowedChats: options.allowedChats ?? [GROUP],
+      adminIds: options.adminIds ?? [],
+    },
     transport,
     sendToChat: createSendToChat((chatId, text) => transport.send(chatId, text), options.sendAllowlist ?? [GROUP]),
     llm: createFakeLlm(options.replies ?? ['respuesta']),
@@ -111,6 +116,66 @@ describe('createBot typing signal', () => {
     await bot.handle(message('che, ¿vieron el partido?'));
 
     expect(typing).toEqual([]);
+  });
+});
+
+describe('createBot administration', () => {
+  const ADMIN = '34600000001@s.whatsapp.net';
+  const STRANGER = '34600000099@s.whatsapp.net';
+
+  it('pauses on an admin command and stops answering afterwards', async () => {
+    const { bot, sent } = harness({ replies: ['respuesta'], adminIds: [ADMIN] });
+
+    await bot.handle(message('!bot pausa', { senderId: ADMIN }));
+    await bot.handle(message('!bot hola', { senderId: STRANGER }));
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.text).toMatch(/paus/i);
+  });
+
+  it('ignores a pause from someone who is not an administrator, and keeps answering', async () => {
+    const { bot, sent } = harness({ replies: ['respuesta'], adminIds: [ADMIN] });
+
+    await bot.handle(message('!bot pausa', { senderId: STRANGER }));
+    await bot.handle(message('!bot hola', { senderId: STRANGER }));
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.text).toBe('respuesta');
+  });
+
+  it('resumes on an admin command even while paused', async () => {
+    const { bot, sent } = harness({ replies: ['respuesta'], adminIds: [ADMIN] });
+
+    await bot.handle(message('!bot pausa', { senderId: ADMIN }));
+    await bot.handle(message('!bot reanuda', { senderId: ADMIN }));
+    await bot.handle(message('!bot hola', { senderId: STRANGER }));
+
+    expect(sent).toHaveLength(3);
+    expect(sent[1]?.text).toMatch(/vuelto|respondiendo/i);
+    expect(sent[2]?.text).toBe('respuesta');
+  });
+
+  it('reports status with the counters', async () => {
+    const { bot, sent } = harness({ replies: ['respuesta'], adminIds: [ADMIN] });
+
+    await bot.handle(message('!bot hola', { senderId: STRANGER }));
+    await bot.handle(message('!bot estado', { senderId: ADMIN }));
+
+    const status = sent[1]?.text ?? '';
+    expect(status).toMatch(/1/);
+    expect(status).toMatch(/paus|activo/i);
+  });
+
+  it('matches an administrator written with a device suffix', async () => {
+    const { bot, sent } = harness({
+      replies: ['respuesta'],
+      adminIds: ['34600000001:12@s.whatsapp.net'],
+    });
+
+    await bot.handle(message('!bot pausa', { senderId: ADMIN }));
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.text).toMatch(/paus/i);
   });
 });
 

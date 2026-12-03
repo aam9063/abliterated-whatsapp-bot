@@ -16,6 +16,7 @@ const scenarioSchema = z.object({
   name: z.string().min(1),
   allowedChats: z.array(z.string().min(1)).min(1),
   botIds: z.array(z.string().min(1)).min(1),
+  adminIds: z.array(z.string().min(1)).default([]),
   connectedAt: z.iso.datetime().optional(),
   messages: z.array(scenarioMessageSchema).min(1),
   replies: z.array(z.string()),
