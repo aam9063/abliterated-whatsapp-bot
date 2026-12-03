@@ -202,8 +202,10 @@ Measured numbers (6 real requests, ~70 output tokens each, warm session):
 | Model load | ~33 s cold, ~3 s when the file is in the OS page cache |
 
 The brief's target was p95 < 20 s for a visible reply: the measured p95 is ~1.3 s, roughly 15x better.
-`pnpm bench:llm` (the formal benchmark) still does not exist; these numbers come from the server's
-own `timings` block.
+The formal measurement now exists: `pnpm eval:llm -- --runs 3 --label "<model>"` runs the fixed
+prompt set in `evals/prompts.json` through the bot's own request shape and writes
+`evals/reports/<model>.md` (see `evals/README.md`). These hand measurements come from the
+server's own `timings` block.
 
 Troubleshooting, from what actually happened here:
 
