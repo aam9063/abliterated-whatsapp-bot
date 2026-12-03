@@ -115,6 +115,15 @@ export function createBot(options: BotOptions): Bot {
       contextTokenBudget: config.contextTokenBudget,
     });
 
+    try {
+      await options.transport.notifyTyping(message.chatId);
+    } catch (error) {
+      options.logger.debug(
+        { chatId: message.chatId, name: error instanceof Error ? error.name : 'unknown' },
+        'typing signal failed',
+      );
+    }
+
     const result = await options.llm.complete({
       messages,
       maxTokens: config.llmMaxTokens,

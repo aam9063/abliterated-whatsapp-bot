@@ -28,6 +28,9 @@ const rawSchema = z.object({
   RATE_GLOBAL_PER_MINUTE: z.coerce.number().int().positive().default(10),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
   LOG_FILE: z.string().min(1).default('logs/app.log'),
+  WA_AUTH_DIR: z.string().min(1).default('auth'),
+  WA_PHONE_NUMBER: z.string().min(5).optional(),
+  BOT_IDS: chatList,
 });
 
 export interface AppConfig {
@@ -46,6 +49,9 @@ export interface AppConfig {
   readonly rateGlobalPerMinute: number;
   readonly logLevel: string;
   readonly logFile: string;
+  readonly waAuthDir: string;
+  readonly waPhoneNumber?: string;
+  readonly botIds: readonly string[];
 }
 
 export class ConfigError extends Error {
@@ -72,6 +78,9 @@ export function loadConfig(env: EnvSource = process.env): AppConfig {
     RATE_GLOBAL_PER_MINUTE: env['RATE_GLOBAL_PER_MINUTE'],
     LOG_LEVEL: env['LOG_LEVEL'],
     LOG_FILE: env['LOG_FILE'],
+    WA_AUTH_DIR: env['WA_AUTH_DIR'],
+    WA_PHONE_NUMBER: env['WA_PHONE_NUMBER'],
+    BOT_IDS: env['BOT_IDS'],
   });
 
   if (!parsed.success) {
@@ -97,5 +106,10 @@ export function loadConfig(env: EnvSource = process.env): AppConfig {
     rateGlobalPerMinute: parsed.data.RATE_GLOBAL_PER_MINUTE,
     logLevel: parsed.data.LOG_LEVEL,
     logFile: parsed.data.LOG_FILE,
+    waAuthDir: parsed.data.WA_AUTH_DIR,
+    botIds: parsed.data.BOT_IDS,
+    ...(parsed.data.WA_PHONE_NUMBER === undefined
+      ? {}
+      : { waPhoneNumber: parsed.data.WA_PHONE_NUMBER }),
   };
 }
