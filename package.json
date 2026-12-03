@@ -18,7 +18,8 @@
     "sim": "node src/main.ts sim",
     "sim:repl": "node src/main.ts sim --repl",
     "dev:sim": "node src/main.ts sim --scenario fixtures/scenarios/hola.json",
-    "dev:wa": "node src/main.ts wa"
+    "dev:wa": "node src/main.ts wa",
+    "eval:llm": "node scripts/eval-llm.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
