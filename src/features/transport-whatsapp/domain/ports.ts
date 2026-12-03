@@ -16,5 +16,7 @@ export interface Transport {
   stop(): Promise<void>;
   /** Raw write. Callers must go through `createSendToChat` so the allowlist always applies. */
   send(chatId: string, text: string): Promise<void>;
+  /** Best-effort "typing" signal; a failure here must never break a reply. */
+  notifyTyping(chatId: string): Promise<void>;
   onMessage(handler: MessageHandler): void;
 }
