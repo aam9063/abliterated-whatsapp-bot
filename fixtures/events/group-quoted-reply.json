@@ -1,0 +1,23 @@
+{
+  "type": "notify",
+  "messages": [
+    {
+      "key": {
+        "remoteJid": "120363000000000001@g.us",
+        "participant": "34600000001@s.whatsapp.net",
+        "fromMe": false,
+        "id": "IJKL9012"
+      },
+      "message": {
+        "extendedTextMessage": {
+          "text": "y tú qué opinas",
+          "contextInfo": {
+            "stanzaId": "MNOP",
+            "participant": "34600000009@s.whatsapp.net"
+          }
+        }
+      },
+      "messageTimestamp": 1764670802
+    }
+  ]
+}

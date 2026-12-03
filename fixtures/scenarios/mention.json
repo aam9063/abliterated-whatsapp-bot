@@ -1,0 +1,23 @@
+{
+  "name": "mention",
+  "allowedChats": [
+    "120363000000000001@g.us"
+  ],
+  "botIds": [
+    "34600000009@s.whatsapp.net"
+  ],
+  "messages": [
+    {
+      "chatId": "120363000000000001@g.us",
+      "senderId": "34600000001@s.whatsapp.net",
+      "text": "@34600000009 hola bot",
+      "at": "2026-12-02T10:00:00.000Z",
+      "mentions": [
+        "34600000009@s.whatsapp.net"
+      ]
+    }
+  ],
+  "replies": [
+    "Aquí estoy. ¿Qué necesitas?"
+  ]
+}

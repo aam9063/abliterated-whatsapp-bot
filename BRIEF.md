@@ -11,6 +11,8 @@ Un bot para el grupo de WhatsApp de Albert y sus amigos, impulsado por un **mode
 
 Para qué sirve (v1): humor y bromas internas, roasts entre colegas, opinar de fútbol y del fantasy, resumir lo que se ha hablado, trivia y conversación libre cuando alguien lo invoca.
 
+Voz del bot (decisión de Albert, 2026-12-03): **castellano de España con tuteo**. Nada de voseo ni de español rioplatense, ni en el prompt de persona ni en los mensajes fijos del bot. Pedido textual: «Quiero que el bot hable sin voseo, sino en castellano de españa, nada de rioplatense por favor».
+
 Éxito de v1: en un grupo de pruebas, `!bot <texto>` obtiene una respuesta coherente y con la personalidad definida, sin tumbar la sesión de WhatsApp, sin responder fuera de lo permitido y con un interruptor de apagado que funciona.
 
 ## 2. Alcance
@@ -41,7 +43,7 @@ Para qué sirve (v1): humor y bromas internas, roasts entre colegas, opinar de f
 | Modelo a comparar | Qwen3 30B-A3B abliterated con expertos volcados a RAM (`-ncmoe`) |
 | Modelo descartado | `Qwen3.8-Distill-35B-A3B-Coder-Abliterated`: prueba de concepto, cuantización a 2 bits, orientado a código y con build propio de ROCmFPX |
 | WhatsApp | Baileys (paquete npm `baileys`), no oficial; número secundario |
-| Lenguaje | TypeScript estricto, Node 22 LTS, pnpm |
+| Lenguaje | TypeScript estricto, Node 24 LTS, pnpm |
 | Pruebas | Vitest + simulador propio |
 | Arquitectura | Features colocadas en `src/features/<nombre>/`, puertos y adaptadores, comprobada con dependency-cruiser |
 | Git | `main` -> `dev` -> ramas `feat/*`, `fix/*`, `chore/*`; los agentes hacen commit, push y abren PR hacia `dev`; **Albert hace todos los merges a mano** |

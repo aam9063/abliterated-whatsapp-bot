@@ -1,0 +1,6 @@
+allowBuilds:
+  baileys: true
+  protobufjs: true
+onlyBuiltDependencies:
+  - baileys
+  - protobufjs

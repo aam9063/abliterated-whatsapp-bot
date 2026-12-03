@@ -133,7 +133,7 @@ The Feature Map lives at `docs/feature-map.md`. It teaches you **where every fea
 - Use `git log` / `git blame` on the affected files: the git history is a primary source of context.
 - Separate clearly in your report: **observed facts**, **hypotheses**, **confirmed causes**.
 - Third-party behavior (Baileys events, WhatsApp ID formats, `llama-server` flags, Qwen3 chat template) must be confirmed against current docs or by observation. Do not rely on memory of an older version.
-- Performance work on Node.js 22: the event loop must not be blocked for more than ~50 ms; all I/O is async. The slow part is the model: one active LLM request, queue of at most 3, 60 s timeout. Report latency with real numbers (p50 and p95) from `pnpm bench:llm`, never estimates.
+- Performance work on Node.js 24: the event loop must not be blocked for more than ~50 ms; all I/O is async. The slow part is the model: one active LLM request, queue of at most 3, 60 s timeout. Report latency with real numbers (p50 and p95) from `pnpm bench:llm`, never estimates.
 
 ---
 
@@ -257,7 +257,7 @@ Scale gradually: do not jump from 1 trusted agent to many parallel agents; untru
 
 ## 9. Project reference
 
-- Stack: TypeScript (strict), Node.js 22 LTS, pnpm, Baileys (npm package `baileys`, unofficial WhatsApp Web protocol), `llama.cpp` `llama-server` (OpenAI-compatible API), zod, pino, Vitest, ESLint, dependency-cruiser.
+- Stack: TypeScript (strict), Node.js 24 LTS, pnpm, Baileys (npm package `baileys`, unofficial WhatsApp Web protocol), `llama.cpp` `llama-server` (OpenAI-compatible API), zod, pino, Vitest, ESLint, dependency-cruiser.
 - Repo layout: `src/main.ts` (composition root), `src/config/`, `src/features/<name>/` (`transport-whatsapp`, `trigger`, `conversation`, `llm`, `guardrails`, `admin`, plus `_template`), `src/infra/`, `fixtures/scenarios/`, `evals/`, `docs/`, `odd/`, `scripts/`.
 - Environments: (1) **sim**: `FakeTransport` + `FakeLlm`, no network; (2) **local-real LLM**: `llama-server` at `http://127.0.0.1:8080`, no WhatsApp; (3) **test group**: real WhatsApp with the secondary number and the test group only; (4) **real group**: Albert only, never an agent.
 - Host: Albert's PC (RTX 5070 with 12 GB VRAM, 32 GB DDR5). The operating system is not assumed: detect it on first run and record it in `docs/runbook.md`. Scripts are Node-based and cross-platform (no bash-only scripts).
