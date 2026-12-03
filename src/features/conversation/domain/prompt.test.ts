@@ -89,6 +89,12 @@ describe('buildPrompt', () => {
     expect(SYSTEM_PROMPT).toContain('español de España');
   });
 
+  it('asks for plain text and real Spanish words', () => {
+    expect(SYSTEM_PROMPT).toContain('texto plano');
+    expect(SYSTEM_PROMPT).toContain('markdown');
+    expect(SYSTEM_PROMPT).toContain('existan en español');
+  });
+
   it('uses no voseo forms in the persona', () => {
     const voseo = ['Sos ', 'Hablás', 'Respondés', 'inventás', 'rioplatense', 'querés', 'probá'];
 
