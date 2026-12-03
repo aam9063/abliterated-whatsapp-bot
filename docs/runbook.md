@@ -168,7 +168,7 @@ Launch (the exact command that was verified):
 ```
 D:\llama-cuda135\llama-server.exe -m D:\models\huihui-ai_Qwen3-14B-abliterated-Q4_K_M.gguf ^
   --host 127.0.0.1 --port 8080 -ngl 99 -c 4096 --parallel 1 ^
-  --reasoning off --jinja --chat-template-file D:\llama\qwen3-dense.jinja
+  --reasoning off --jinja --chat-template-file D:\llama\qwen3-dense.jinja --cors-origins http://127.0.0.1:8080
 ```
 
 Flag notes, all verified against `--help` of this build:
@@ -177,6 +177,11 @@ Flag notes, all verified against `--help` of this build:
 - `--parallel 1` matters: the default created 4 slots and 4x the KV cache for the same `-c`.
 - `--jinja` is already the default; kept explicit because `chat_template_kwargs` depends on it.
 - `-fa on` is optional here: Flash Attention defaults to `auto`.
+- `--cors-origins http://127.0.0.1:8080` closes a warning this build prints at startup: with no API
+  key and CORS at `*`, any page open in the browser could post to the local server. Verified: the
+  warning disappears and a request declaring `Origin: http://evil.example` no longer receives a
+  matching `Access-Control-Allow-Origin`. The bot itself is a Node client and sends no `Origin`, so
+  it is unaffected.
 
 Probes:
 
