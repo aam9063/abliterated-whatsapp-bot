@@ -17,8 +17,8 @@ const BOT_SENDER_ID = 'bot';
 const EMPTY_INVOCATION_PROMPT = 'Preséntate en una frase corta.';
 
 const FAILURE_REPLIES: Readonly<Record<LlmFailureReason, string>> = {
-  busy: 'Estoy ocupado con otra respuesta, probá en un rato.',
-  timeout: 'Me colgué pensando, no llegué a responder.',
+  busy: 'Estoy ocupado con otra respuesta, prueba en un rato.',
+  timeout: 'Me he quedado pensando y no he llegado a responder.',
   unavailable: 'No puedo hablar con el modelo ahora mismo.',
 };
 

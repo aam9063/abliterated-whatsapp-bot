@@ -43,7 +43,7 @@ describe('extractIncoming', () => {
   it('reads a quoted reply that carries no mentions', async () => {
     const incoming = extractIncoming(await recordedEvent('group-quoted-reply'));
 
-    expect(incoming).toMatchObject({ text: 'y vos qué opinás', quotedSenderId: BOT });
+    expect(incoming).toMatchObject({ text: 'y tú qué opinas', quotedSenderId: BOT });
     expect(incoming).not.toHaveProperty('mentions');
   });
 

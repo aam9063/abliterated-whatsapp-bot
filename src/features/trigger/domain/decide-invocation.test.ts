@@ -135,7 +135,7 @@ describe('decideInvocation', () => {
     const decision = decideInvocation({
       message: {
         ...baseFixture(),
-        text: `@${BOT_ID} y vos qué opinás`,
+        text: `@${BOT_ID} y tú qué opinas`,
         quotedSenderId: BOT_ID,
       },
       prefix: PREFIX,
@@ -144,7 +144,7 @@ describe('decideInvocation', () => {
       connectedAt: CONNECTED_AT,
     });
 
-    expect(decision).toEqual({ invoked: true, via: 'reply', text: 'y vos qué opinás' });
+    expect(decision).toEqual({ invoked: true, via: 'reply', text: 'y tú qué opinas' });
   });
 
   it('rule 8: ignores a message that does not address the bot', () => {

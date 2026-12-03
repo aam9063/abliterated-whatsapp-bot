@@ -169,7 +169,7 @@ describe('runScenario (full pipeline)', () => {
       clock: fixedClock('2026-12-02T10:00:00.000Z'),
     });
 
-    expect(transport.sent[0]?.text).toBe('Estoy ocupado con otra respuesta, probá en un rato.');
+    expect(transport.sent[0]?.text).toBe('Estoy ocupado con otra respuesta, prueba en un rato.');
   });
 
   it('keeps the previous turn in the history of the next prompt', async () => {
